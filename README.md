@@ -31,8 +31,8 @@ matches beyond the visible cards as the library loads. Only finished audio track
 are playable. Changing filters keeps the current song playing and updates the pool
 for subsequent navigation.
 
-Use **Sort** beside **Status** to show the shortest, longest, newest-added, or
-oldest-added tracks first. The sort applies to search results and to playback
+The library shows **Newest added** first by default. Use **Sort** beside **Status**
+to change the order. The sort applies to search results and to playback
 when Shuffle is off. Tracks with missing sort information appear at the end.
 Added dates use the audio file's creation time where available, with its last
 modified time as a fallback.

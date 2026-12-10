@@ -39,11 +39,17 @@ def track(index: int) -> dict[str, object]:
     return {
         "id": str(index), "url": f"https://youtube.com/watch?v={index}",
         "content_name": f"Track {index:04d}", "status": "finished",
-        "duration_seconds": 1700 - index if index != 1 else None,
-        "added_at": 1_700_000_000 + index if index != 1 else None,
         "content_type": CONTENT_MODE.AUDIO.value, "platform": "YOUTUBE", "single_item": True,
         "url_valid": True, "download_dir": "music",
         "thumbnail_url": f"/jobs/{index}/thumbnail",
+    }
+
+
+def sortable_track(index: int) -> dict[str, object]:
+    return {
+        **track(index),
+        "duration_seconds": 1700 - index if index != 1 else None,
+        "added_at": 1_700_000_000 + index if index != 1 else None,
     }
 
 
@@ -71,7 +77,7 @@ async def main() -> None:
             offset = int(parse_qs(urlparse(route.request.url).query)["offset"][0])
             end = min(offset + 48, 1622)
             await route.fulfill(json={
-                "jobs": [track(index) for index in range(offset, end)],
+                "jobs": [sortable_track(index) for index in range(offset, end)],
                 "total": 1622, "next_offset": end if end < 1622 else None,
             })
 
@@ -93,6 +99,9 @@ async def main() -> None:
             raise AssertionError("No library request arrived")
 
         await page.goto("http://127.0.0.1:5173")
+        sort = page.get_by_role("combobox", name="Sort")
+        card_titles = page.locator('[class*="gridContainer"] h3')
+        await expect(sort).to_have_value("newest")
         await expect(page.get_by_text("Loading your first tracks…")).to_be_visible()
         await expect(page.locator('[class*="skeletonCard"]')).to_have_count(6)
         # StrictMode aborts the first mount's request; fulfill all initial requests.
@@ -100,16 +109,16 @@ async def main() -> None:
         for route in list(held):
             await fulfill_page(route)
             held.remove(route)
-        await expect(page.get_by_role("heading", name="Track 0000", exact=True)).to_be_visible()
+        await expect(card_titles.first).to_have_text("Track 0047")
         await expect(page.locator('[role="button"]')).to_have_count(48)
         second = await next_request()
         await expect(page.get_by_role("status")).to_contain_text("48 of 1622")
-        await page.get_by_role("button", name="Track Finished Track 0000", exact=False).click()
-        assert await page.evaluate("window.selectedTrack.id") == "0"
+        await page.get_by_role("button", name="Track Finished Track 0047", exact=False).click()
+        assert await page.evaluate("window.selectedTrack.id") == "47"
         assert len(artwork) < 48, len(artwork)
 
         # A live change must win over later pages, including the final snapshot.
-        updated = {**track(0), "content_name": "Live title", "status": "failed"}
+        updated = {**sortable_track(0), "content_name": "Live title", "status": "failed"}
         await page.evaluate("job => testSocket.receive('atom_update_status', job)", updated)
         await expect(page.get_by_role("heading", name="Track 0000", exact=True)).to_have_count(0)
         await page.get_by_role("textbox", name="Search tracks").fill("Track 1621")
@@ -122,8 +131,7 @@ async def main() -> None:
         await expect(page.locator('[role="button"]')).to_have_count(48)
         await page.get_by_role("button", name="Show more tracks").click()
         await expect(page.locator('[role="button"]')).to_have_count(96)
-        sort = page.get_by_role("combobox", name="Sort")
-        card_titles = page.locator('[class*="gridContainer"] h3')
+        await expect(card_titles.first).to_have_text("Track 1621")
         for value, first in [("shortest", 1621), ("longest", 2), ("newest", 1621), ("oldest", 2)]:
             await sort.select_option(value)
             await expect(card_titles.first).to_have_text(f"Track {first:04d}")

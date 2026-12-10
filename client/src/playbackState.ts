@@ -1,11 +1,11 @@
 import {ProcessingStates} from "./backend/models";
 
 export const LIBRARY_SORT_OPTIONS = [
-    {value: "library", label: "Library order"},
-    {value: "shortest", label: "Shortest first"},
-    {value: "longest", label: "Longest first"},
     {value: "newest", label: "Newest added"},
     {value: "oldest", label: "Oldest added"},
+    {value: "shortest", label: "Shortest first"},
+    {value: "longest", label: "Longest first"},
+    {value: "library", label: "Library order"},
 ] as const;
 
 export type LibrarySort = (typeof LIBRARY_SORT_OPTIONS)[number]["value"];
@@ -16,7 +16,7 @@ export interface LibraryFilter {
     sort: LibrarySort;
 }
 
-export const DEFAULT_LIBRARY_FILTER: LibraryFilter = {search: "", status: ProcessingStates.FINISHED, sort: "library"};
+export const DEFAULT_LIBRARY_FILTER: LibraryFilter = {search: "", status: ProcessingStates.FINISHED, sort: "newest"};
 
 export function readLibrarySort(value: string | null): LibrarySort {
     return LIBRARY_SORT_OPTIONS.find(option => option.value === value)?.value ?? DEFAULT_LIBRARY_FILTER.sort;
@@ -51,6 +51,8 @@ export function readPlaybackState(): PlaybackState {
     const repeat = params.get("repeat");
     const position = integer(params.get("position"), 0);
     const track = params.get("track") ?? "";
+    // Playback bookmarks created before sorting used library order.
+    const sort = params.get("sort") ?? (track ? "library" : null);
     return {
         autoplay: params.get("autoplay") === "1",
         repeat: repeat === "queue" || repeat === "track" ? repeat : "off",
@@ -62,7 +64,7 @@ export function readPlaybackState(): PlaybackState {
         search: params.get("q") ?? DEFAULT_LIBRARY_FILTER.search,
         status: status === "all" || Object.values(ProcessingStates).includes(status as ProcessingStates)
             ? status as LibraryFilter["status"] : DEFAULT_LIBRARY_FILTER.status,
-        sort: readLibrarySort(params.get("sort")),
+        sort: readLibrarySort(sort),
     };
 }
 
@@ -75,7 +77,7 @@ export function writePlaybackState(state: PlaybackState): void {
         position: state.track ? String(state.position) : "",
         from: state.start ? String(state.start) : "", q: state.search,
         status: state.status === DEFAULT_LIBRARY_FILTER.status ? "" : state.status,
-        sort: state.sort === DEFAULT_LIBRARY_FILTER.sort ? "" : state.sort,
+        sort: state.sort === DEFAULT_LIBRARY_FILTER.sort && !state.track ? "" : state.sort,
     };
     for (const [key, value] of Object.entries(values)) {
         if (value) url.searchParams.set(key, value);
