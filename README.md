@@ -185,6 +185,20 @@ root. To start the services individually, use `make run_api` and `make run_web`.
 The Vite proxy sends API and Socket.IO traffic to `127.0.0.1:5000`. The development
 API writes its library and logs to `./data`.
 
+### Pull request checks
+
+Pull requests targeting `main` run pytest, frontend lint, and the production
+frontend build on Linux and Windows. Run the same checks locally with
+`uv run --locked python scripts/build.py verify` using Python 3.13 and Node.js 22.
+
+After the first successful GitHub Actions run, edit the `main` branch protection
+rule under **Settings → Branches**. Enable **Require status checks to pass before
+merging** and select both **PR checks (Linux)** and **PR checks (Windows)** from
+GitHub Actions. Enable **Require branches to be up to date before merging** to
+require a run against the latest `main`, and **Do not allow bypassing the above
+settings** to enforce the gate for administrators too.
+[GitHub branch protection documentation](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/managing-a-branch-protection-rule)
+
 ### Desktop releases
 
 Every push to `main` automatically builds and publishes native x86_64 artifacts for Windows and Linux after verification succeeds:
