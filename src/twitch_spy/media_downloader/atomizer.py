@@ -16,6 +16,8 @@ class Atom:
             thumbnail_image_in_base64: Optional[str] = None,
             *,
             artist: str | None = None,
+            duration_seconds: float | None = None,
+            added_at: float | None = None,
     ) -> None:
         self.id = uuid.uuid4()
         self.url = url
@@ -25,6 +27,8 @@ class Atom:
         self.content_type = content_type
         self.content_title = content_title
         self.artist = artist
+        self.duration_seconds = duration_seconds
+        self.added_at = added_at
         self.download_dir = download_dir
         self.status = constants.PROCESS_STATUS.QUEUED
         self.error_message: str | None = None

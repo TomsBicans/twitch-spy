@@ -39,6 +39,8 @@ def track(index: int) -> dict[str, object]:
     return {
         "id": str(index), "url": f"https://youtube.com/watch?v={index}",
         "content_name": f"Track {index:04d}", "status": "finished",
+        "duration_seconds": 1700 - index if index != 1 else None,
+        "added_at": 1_700_000_000 + index if index != 1 else None,
         "content_type": CONTENT_MODE.AUDIO.value, "platform": "YOUTUBE", "single_item": True,
         "url_valid": True, "download_dir": "music",
         "thumbnail_url": f"/jobs/{index}/thumbnail",
@@ -120,6 +122,18 @@ async def main() -> None:
         await expect(page.locator('[role="button"]')).to_have_count(48)
         await page.get_by_role("button", name="Show more tracks").click()
         await expect(page.locator('[role="button"]')).to_have_count(96)
+        sort = page.get_by_role("combobox", name="Sort")
+        card_titles = page.locator('[class*="gridContainer"] h3')
+        for value, first in [("shortest", 1621), ("longest", 2), ("newest", 1621), ("oldest", 2)]:
+            await sort.select_option(value)
+            await expect(card_titles.first).to_have_text(f"Track {first:04d}")
+            await expect(card_titles).to_have_count(48)
+        await page.get_by_role("textbox", name="Search tracks").fill("Track 000")
+        for value in ("shortest", "longest", "newest", "oldest"):
+            await sort.select_option(value)
+            await expect(card_titles.last).to_have_text("Track 0001")
+        await page.get_by_role("textbox", name="Search tracks").fill("")
+        await sort.select_option("library")
         await page.locator("#statusFilter").select_option("failed")
         await expect(page.get_by_role("heading", name="Live title", exact=True)).to_be_visible()
 
@@ -172,7 +186,7 @@ async def main() -> None:
         assert not errors, errors
         await page.screenshot(path="dist/library-progressive-preview.png")
         await browser.close()
-        print("Passed: 1622 tracks, progressive rendering, lazy artwork, search, live updates, show more, reconnect and retry")
+        print("Passed: 1622 tracks, progressive rendering, lazy artwork, search, sorting, live updates, show more, reconnect and retry")
 
 
 if __name__ == "__main__":

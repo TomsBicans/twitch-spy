@@ -88,7 +88,7 @@ function App() {
         closeArtwork();
         setQueueOpen(false);
         if (queue.filter.search !== DEFAULT_LIBRARY_FILTER.search || queue.filter.status !== DEFAULT_LIBRARY_FILTER.status) {
-            queue.setFilter(DEFAULT_LIBRARY_FILTER);
+            queue.setFilter({...DEFAULT_LIBRARY_FILTER, sort: queue.filter.sort});
         }
         window.scrollTo(0, 0);
     };

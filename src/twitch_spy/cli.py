@@ -13,6 +13,7 @@ class SystemConfiguration:
     check_tools: bool
     dev: bool
     tray: bool | None = None
+    shutdown_on_stdin_close: bool = False
 
 
 def parse_args() -> SystemConfiguration:
@@ -38,6 +39,7 @@ def parse_args() -> SystemConfiguration:
     parser.add_argument("--adb-exe", default=None, help="Override the bundled adb executable")
     parser.add_argument("--ffmpeg-location", default=None, help="Override bundled FFmpeg")
     parser.add_argument("--check-tools", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--shutdown-on-stdin-close", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument(
         "--dev",
         action="store_true",
@@ -54,4 +56,5 @@ def parse_args() -> SystemConfiguration:
         args.check_tools,
         args.dev,
         args.tray,
+        args.shutdown_on_stdin_close,
     )

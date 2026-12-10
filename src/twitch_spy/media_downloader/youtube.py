@@ -13,7 +13,7 @@ import yt_dlp
 from typing import Optional
 
 from twitch_spy.media_downloader.atomizer import Atom
-from twitch_spy.media_downloader.audio_metadata import read_mp3_artist
+from twitch_spy.media_downloader.audio_metadata import read_mp3_metadata
 from twitch_spy.media_downloader.ydl_options import downloader_options
 
 
@@ -166,7 +166,6 @@ class YoutubeDownloader:
             atom.media_file_os_path = filename  # Store media file path
 
             YoutubeDownloader.add_metadata_to_audio_file(info_dict, filename)
-            atom.artist = read_mp3_artist(filename)
             try:
                 thumbnail_path = YoutubeDownloader.download_thumbnail(
                     atom.url,
@@ -181,6 +180,10 @@ class YoutubeDownloader:
                         atom.thumbnail_image_in_base64 = base64.b64encode(f.read()).decode("utf-8")
             except Exception as e:
                 raise e
+            metadata = read_mp3_metadata(filename)
+            atom.artist = metadata.artist
+            atom.duration_seconds = metadata.duration_seconds
+            atom.added_at = metadata.added_at
             return filename
 
 def get_playlist_video_urls(playlist_url: str) -> list[VideoMetadata]:

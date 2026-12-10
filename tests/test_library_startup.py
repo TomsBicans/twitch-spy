@@ -1,4 +1,5 @@
 from collections.abc import Iterator
+from os import stat
 from pathlib import Path
 import threading
 from unittest.mock import Mock
@@ -107,7 +108,11 @@ def test_library_indexes_folders_once_and_reads_artwork_only_on_request(
         (tmp_path / "thumbnails" / f"{title}.jpg").write_bytes(b"artwork")
     tags = ID3()
     tags.add(TPE1(encoding=3, text=[" Māra ", "Night Ensemble"]))
-    tags.save(tmp_path / "Track 0.mp3")
+    audio_path = tmp_path / "Track 0.mp3"
+    frame = bytes.fromhex("fffb9064") + bytes(413)
+    audio_path.write_bytes(frame * 20)
+    tags.save(audio_path)
+    file_times = stat(audio_path)
     index_files = Mock(wraps=StorageManager._index_files)
     monkeypatch.setattr(StorageManager, "_index_files", staticmethod(index_files))
     monkeypatch.setattr(StorageManager, "read_img_base64", Mock(side_effect=AssertionError("Eager artwork read")))
@@ -123,7 +128,10 @@ def test_library_indexes_folders_once_and_reads_artwork_only_on_request(
         jobs = client.get("/library").json["jobs"]
         job = jobs[0]
         assert job["artist"] == "Māra, Night Ensemble"
+        assert job["duration_seconds"] == pytest.approx(0.52, abs=0.01)
+        assert job["added_at"] == getattr(file_times, "st_birthtime", file_times.st_mtime)
         assert jobs[1]["artist"] is None
+        assert jobs[1]["duration_seconds"] is None
         assert client.get(job["thumbnail_url"]).data == b"artwork"
         Path(atoms[0].thumbnail_file_os_path).unlink()
         assert client.get(job["thumbnail_url"]).status_code == 404

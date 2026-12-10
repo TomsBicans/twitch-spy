@@ -1,6 +1,7 @@
 """Exercise bookmarkable sequences and the queue against Vite on port 5173."""
 
 import asyncio
+import re
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
@@ -269,6 +270,17 @@ async def main() -> None:
         await page.get_by_role("button", name="Expand artwork").click()
         await page.get_by_role("button", name="twitch-spy home").click()
         await expect(artwork).to_have_count(0)
+        sort = page.get_by_role("combobox", name="Sort")
+        await sort.select_option("shortest")
+        await expect(page.locator("audio")).to_have_attribute("src", playing or "")
+        await expect(page).to_have_url(re.compile(r"[?&]sort=shortest(?:[&#]|$)"))
+        await page.reload()
+        await expect(sort).to_have_value("shortest")
+        await page.get_by_role("heading", name="Track 0064", exact=True).click()
+        await page.get_by_role("button", name="Next song", exact=True).click()
+        await expect(page.locator("audio")).to_have_attribute(
+            "src", "http://127.0.0.1:5173/audio/Track%200063",
+        )
         assert not errors, errors
         await browser.close()
     print(

@@ -1,4 +1,4 @@
-.PHONY: help install install-ffmpeg test lint frontend-build verify run_web run_api \
+.PHONY: help install install-ffmpeg test lint frontend-build verify dev run_web run_api \
 	build build-linux build-wsl build-windows build-all smoke smoke-linux \
 	smoke-windows checksums artifacts clean-build next-version release-help \
 	check-preview check-components check-library
@@ -10,6 +10,7 @@ BROWSER_CHECK := uv run --with playwright python -m
 
 help:
 	@$(BUILD) --help
+	@echo "make dev - start the API and Vite development servers"
 	@echo "make next-version [BUMP=patch|minor|major] - preview using local tags"
 	@echo "make release-help - show release script commands"
 	@echo "make check-preview - check the latest Windows build in Edge"
@@ -47,6 +48,9 @@ frontend-build:
 
 verify:
 	$(BUILD) verify
+
+dev:
+	uv run python scripts/dev.py
 
 run_web:
 	cd client && npm run dev
