@@ -105,7 +105,7 @@ export function useMusicQueue(pool: Atom[], library: Atom[], ready: boolean, scr
         toggleShuffle: () => setState(previous => ({
             ...previous, shuffle: !previous.shuffle, anchor: previous.track, position: 0, start: 0,
         })),
-        filter: {search: state.search, status: state.status}, setFilter,
+        filter: {search: state.search, status: state.status, sort: state.sort}, setFilter,
         next: () => {
             if (!canNext) return;
             if (!currentTrack) selectTrack(pool[0]);

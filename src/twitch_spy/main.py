@@ -4,6 +4,7 @@ import threading
 import webbrowser
 import subprocess
 import sys
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -47,7 +48,8 @@ def _run(progress: "StartupProgress") -> None:
         subprocess.run([adb_exe, "version"], check=True, stdout=subprocess.DEVNULL)
         return
 
-    lock = InstanceLock(user_data_dir() / "instance.json")
+    instance_dir = Path(output_dir) if args.dev else user_data_dir()
+    lock = InstanceLock(instance_dir / ("dev-instance.json" if args.dev else "instance.json"))
     existing = lock.running_instance()
     if existing:
         progress.update("Opening the running application...")
@@ -70,7 +72,6 @@ def _run(progress: "StartupProgress") -> None:
         config.init(output_dir, android_dest=args.android_dest, adb_exe=adb_exe, ffmpeg_location=ffmpeg_location)
         progress.update("Loading application modules...")
         import twitch_spy.app as app
-        from pathlib import Path
         from twitch_spy.tray import DesktopTray, tray_enabled
 
         progress.update("Preparing the application...")
@@ -97,6 +98,12 @@ def _run(progress: "StartupProgress") -> None:
                 progress.close()
 
         progress.update("Starting the local server...")
+        if args.shutdown_on_stdin_close:
+            def stop_when_launcher_exits() -> None:
+                sys.stdin.read()
+                application.request_shutdown()
+
+            threading.Thread(target=stop_when_launcher_exits, daemon=True, name="dev-shutdown").start()
         threading.Thread(target=finish_startup, daemon=True, name="browser-launcher").start()
         start_time = time.time()
         application.main_web(port=port)

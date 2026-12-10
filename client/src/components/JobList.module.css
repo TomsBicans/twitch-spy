@@ -25,6 +25,12 @@
   line-height: 1.4;
 }
 
+.filterControls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
 .filterCluster {
   display: flex;
   flex-direction: column;
@@ -39,7 +45,6 @@
 }
 
 .filterSelect {
-  appearance: none;
   border: 1px solid rgba(255, 255, 255, 0.08);
   background: rgba(255, 255, 255, 0.04);
   color: var(--text-primary);
@@ -47,6 +52,11 @@
   padding: 10px 16px;
   font-size: 0.9rem;
   transition: border-color var(--transition-medium) ease, box-shadow var(--transition-medium) ease;
+}
+
+select.filterSelect {
+  color-scheme: dark;
+  cursor: pointer;
 }
 
 .filterSelect:focus {
@@ -368,15 +378,6 @@
 @media (max-width: 720px) {
   .header {
     flex-direction: column;
-  }
-
-  .filterCluster {
-    flex-direction: row;
-    align-items: center;
-  }
-
-  .filterLabel {
-    margin-right: 10px;
   }
 }
 

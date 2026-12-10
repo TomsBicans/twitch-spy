@@ -4,7 +4,9 @@ import {X} from "lucide-react";
 import {type Atom, CONTENT_MODE, ProcessingStates} from "../backend/models.ts";
 import styles from "./JobList.module.css";
 import {BACKEND_URL} from "../backend/backend.ts";
-import {DEFAULT_LIBRARY_FILTER, type LibraryFilter} from "../playbackState";
+import {
+    DEFAULT_LIBRARY_FILTER, LIBRARY_SORT_OPTIONS, readLibrarySort, type LibraryFilter, type LibrarySort,
+} from "../playbackState";
 import {displayArtwork, displaySource, displayTitle, useScreenshotMode} from "../screenshotMode";
 
 interface JobStatusesProps {
@@ -32,6 +34,22 @@ const RETRIABLE_STATES = new Set<ProcessingStates>([
     ProcessingStates.INVALID,
     ProcessingStates.CANCELLED,
 ]);
+
+function sortJobs(jobs: Atom[], sort: LibrarySort): Atom[] {
+    if (sort === "library") return jobs;
+
+    const field = sort === "shortest" || sort === "longest" ? "duration_seconds" : "added_at";
+    const direction = sort === "longest" || sort === "newest" ? -1 : 1;
+    const sortKey = (job: Atom) => {
+        const value = job[field];
+        return value != null && Number.isFinite(value) ? direction * value : Infinity;
+    };
+    return jobs.sort((left, right) => {
+        const a = sortKey(left);
+        const b = sortKey(right);
+        return a === b ? 0 : a - b;
+    });
+}
 
 const SongCard = React.memo(({job, onClick, isPlaying, onRetry}: {
     job: Atom;
@@ -140,13 +158,15 @@ export const JobList = ({
     const [localStatus, setLocalStatus] =
         useState<SelectedProcessingState>(DEFAULT_LIBRARY_FILTER.status);
     const [localSearch, setLocalSearch] = useState(DEFAULT_LIBRARY_FILTER.search);
+    const [localSort, setLocalSort] = useState(DEFAULT_LIBRARY_FILTER.sort);
     const searchInputRef = useRef<HTMLInputElement>(null);
     const selectedJobProcessingState = filter?.status ?? localStatus;
     const searchQuery = filter?.search ?? localSearch;
+    const sort = filter?.sort ?? localSort;
 
     useEffect(() => {
         setVisibleCount(PAGE_SIZE);
-    }, [searchQuery, selectedJobProcessingState]);
+    }, [searchQuery, selectedJobProcessingState, sort]);
 
     useEffect(() => {
         let controller: AbortController;
@@ -241,13 +261,19 @@ export const JobList = ({
 
     const updateSearch = (search: string) => {
         setLocalSearch(search);
-        onFilterChanged?.({search, status: selectedJobProcessingState});
+        onFilterChanged?.({search, status: selectedJobProcessingState, sort});
     };
 
     const handleFilterChange = (event: React.ChangeEvent<HTMLSelectElement>) => {
         const status = event.target.value as SelectedProcessingState;
         setLocalStatus(status);
-        onFilterChanged?.({search: searchQuery, status});
+        onFilterChanged?.({search: searchQuery, status, sort});
+    };
+
+    const handleSortChange = (event: React.ChangeEvent<HTMLSelectElement>) => {
+        const sort = readLibrarySort(event.target.value);
+        setLocalSort(sort);
+        onFilterChanged?.({search: searchQuery, status: selectedJobProcessingState, sort});
     };
 
     const handleCardClick = (job: Atom) => {
@@ -265,11 +291,11 @@ export const JobList = ({
         }
     };
 
-    const filteredJobs = useMemo(() => filterJobs(
+    const filteredJobs = useMemo(() => sortJobs(filterJobs(
         jobs,
         selectedJobProcessingState,
         searchQuery.toLowerCase()
-    ), [jobs, selectedJobProcessingState, searchQuery]);
+    ), sort), [jobs, selectedJobProcessingState, searchQuery, sort]);
     const playablePool = useMemo(() => filteredJobs.filter(
         (job) => job.status === ProcessingStates.FINISHED && job.content_type === CONTENT_MODE.AUDIO,
     ), [filteredJobs]);
@@ -298,23 +324,29 @@ export const JobList = ({
                         Your downloaded tracks — click any to play.
                     </p>
                 </div>
-                <div className={styles.filterCluster}>
-                    <label className={styles.filterLabel} htmlFor="statusFilter">
-                        Status
+                <div className={styles.filterControls}>
+                    <label className={styles.filterCluster}>
+                        <span className={styles.filterLabel}>Sort</span>
+                        <select value={sort} onChange={handleSortChange} className={styles.filterSelect}>
+                            {LIBRARY_SORT_OPTIONS.map(({value, label}) => (
+                                <option key={value} value={value}>{label}</option>
+                            ))}
+                        </select>
                     </label>
-                    <select
-                        id="statusFilter"
-                        value={selectedJobProcessingState}
-                        onChange={handleFilterChange}
-                        className={styles.filterSelect}
-                    >
-                        <option value="all">All</option>
-                        {Object.values(ProcessingStates).map((state) => (
-                            <option key={state} value={state}>
-                                {state}
-                            </option>
-                        ))}
-                    </select>
+                    <label className={styles.filterCluster}>
+                        <span className={styles.filterLabel}>Status</span>
+                        <select
+                            id="statusFilter"
+                            value={selectedJobProcessingState}
+                            onChange={handleFilterChange}
+                            className={styles.filterSelect}
+                        >
+                            <option value="all">All</option>
+                            {Object.values(ProcessingStates).map((state) => (
+                                <option key={state} value={state}>{state}</option>
+                            ))}
+                        </select>
+                    </label>
                 </div>
             </div>
             <div className={styles.searchRow}>

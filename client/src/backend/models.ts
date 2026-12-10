@@ -7,6 +7,8 @@ export interface Atom {
   content_type: CONTENT_MODE;
   content_name: string; // Optional
   artist?: string | null;
+  duration_seconds?: number | null;
+  added_at?: number | null;
   download_dir: string;
   thumbnail_image_in_base64?: string;
   thumbnail_url?: string;

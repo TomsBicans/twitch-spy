@@ -12,7 +12,7 @@ import unicodedata
 from collections.abc import Iterator
 from twitch_spy.config import AUDIO_LIBRARY
 from twitch_spy.media_downloader.atomizer import Atom
-from twitch_spy.media_downloader.audio_metadata import read_mp3_artist
+from twitch_spy.media_downloader.audio_metadata import AudioMetadata, read_mp3_metadata
 import twitch_spy.media_downloader.constants as const
 import twitch_spy.media_downloader.youtube as youtube
 from enum import Enum
@@ -298,6 +298,7 @@ class StorageManager:
                         self.read_img_base64(thumbnail_path)
                         if thumbnail_path and not lazy_thumbnails else None
                     )
+                    metadata = read_mp3_metadata(media_path) if media_path else AudioMetadata()
                     a = Atom(
                         url,
                         content_type=const.CONTENT_MODE.AUDIO,
@@ -305,7 +306,9 @@ class StorageManager:
                         content_title=title if title else url.split("/")[-1],
                         media_file_os_path=media_path,
                         thumbnail_image_in_base64=thumbnail_base64,
-                        artist=read_mp3_artist(media_path) if media_path else None,
+                        artist=metadata.artist,
+                        duration_seconds=metadata.duration_seconds,
+                        added_at=metadata.added_at if status == const.PROCESS_STATUS.FINISHED else None,
                     )
                     a.update_status(status)
                     a.thumbnail_file_os_path = thumbnail_path

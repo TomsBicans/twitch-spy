@@ -39,6 +39,8 @@ def atom_to_dict(event_name: str, atom: Atom, *, include_thumbnail: bool = True)
         "content_type": atom.content_type.value,
         "content_name": str(atom.content_title),
         "artist": atom.artist,
+        "duration_seconds": atom.duration_seconds,
+        "added_at": atom.added_at,
         "download_dir": atom.download_dir,
         "media_file_os_path": atom.media_file_os_path,
         "status": atom.status.value,

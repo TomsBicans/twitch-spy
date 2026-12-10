@@ -1,12 +1,13 @@
 """Exercise bookmarkable sequences and the queue against Vite on port 5173."""
 
 import asyncio
+import re
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from playwright.async_api import BrowserContext, Page, Route, async_playwright, expect
 
-from check_library_browser import track
+from check_library_browser import sortable_track
 from check_visualizer_browser import test_audio
 
 
@@ -46,10 +47,10 @@ async def queue_titles(page: Page, state: str = "upcoming") -> list[str]:
 
 
 async def main() -> None:
-    songs = [track(index) for index in range(65)]
+    songs = [sortable_track(index) for index in range(65)]
     songs[0]["artist"] = "Night Ensemble"
     songs[1]["artist"] = "Māra"
-    songs.append({**track(65), "status": "failed"})
+    songs.append({**sortable_track(65), "status": "failed"})
     errors: list[str] = []
     async with async_playwright() as playwright:
         browser = await playwright.chromium.launch(headless=True, channel="msedge")
@@ -58,6 +59,8 @@ async def main() -> None:
         page = await context.new_page()
         page.on("pageerror", lambda error: errors.append(str(error)))
         await page.goto("http://127.0.0.1:5173/?campaign=queue-test")
+        sort = page.get_by_role("combobox", name="Sort")
+        await expect(sort).to_have_value("newest")
         await page.get_by_role("button", name="Show playback queue").click()
         panel = page.get_by_role("complementary", name="Playback queue")
         await expect(panel.get_by_text("Your queue starts here")).to_be_visible()
@@ -86,6 +89,7 @@ async def main() -> None:
         params = parse_qs(urlparse(bookmark).query)
         assert params["shuffle"] == ["1"] and params["autoplay"] == ["1"]
         assert params["repeat"] == ["queue"]
+        assert params["sort"] == ["newest"]
         assert params["anchor"] == [songs[60]["url"]] and params["position"] == ["2"]
         assert params["campaign"] == ["queue-test"]
         saved_history = await queue_titles(page, "past")
@@ -109,6 +113,7 @@ async def main() -> None:
         restored = await fresh.new_page()
         restored.on("pageerror", lambda error: errors.append(str(error)))
         await restored.goto(bookmark)
+        await expect(restored.get_by_role("combobox", name="Sort")).to_have_value("newest")
         await expect(restored.locator("audio")).to_have_attribute("src", source or "")
         await expect(restored.get_by_role("button", name="Repeat queue", exact=True)).to_be_visible()
         await expect(restored.get_by_role("button", name="Next song")).to_be_enabled()
@@ -212,6 +217,7 @@ async def main() -> None:
             "&seed=Infinity&status=bad&track=missing",
         )
         await expect(restored.get_by_text("65 matching songs", exact=True)).to_be_visible()
+        await expect(restored.get_by_role("combobox", name="Sort")).to_have_value("library")
         await expect(
             restored.get_by_role("button", name="Shuffle", exact=True),
         ).to_have_attribute("aria-pressed", "false")
@@ -221,6 +227,9 @@ async def main() -> None:
         )
 
         await page.goto("http://127.0.0.1:5173/?campaign=queue-test")
+        await expect(sort).to_have_value("newest")
+        await sort.select_option("library")
+        await expect(page).to_have_url(re.compile(r"[?&]sort=library(?:[&#]|$)"))
         search = page.get_by_role("textbox", name="Search tracks")
         await search.fill("NIGHT ensemble")
         await expect(page.get_by_text("1 matching song", exact=True)).to_be_visible()
@@ -269,6 +278,16 @@ async def main() -> None:
         await page.get_by_role("button", name="Expand artwork").click()
         await page.get_by_role("button", name="twitch-spy home").click()
         await expect(artwork).to_have_count(0)
+        await sort.select_option("shortest")
+        await expect(page.locator("audio")).to_have_attribute("src", playing or "")
+        await expect(page).to_have_url(re.compile(r"[?&]sort=shortest(?:[&#]|$)"))
+        await page.reload()
+        await expect(sort).to_have_value("shortest")
+        await page.get_by_role("heading", name="Track 0064", exact=True).click()
+        await page.get_by_role("button", name="Next song", exact=True).click()
+        await expect(page.locator("audio")).to_have_attribute(
+            "src", "http://127.0.0.1:5173/audio/Track%200063",
+        )
         assert not errors, errors
         await browser.close()
     print(

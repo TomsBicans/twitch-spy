@@ -31,6 +31,12 @@ matches beyond the visible cards as the library loads. Only finished audio track
 are playable. Changing filters keeps the current song playing and updates the pool
 for subsequent navigation.
 
+The library shows **Newest added** first by default. Use **Sort** beside **Status**
+to change the order. The sort applies to search results and to playback
+when Shuffle is off. Tracks with missing sort information appear at the end.
+Added dates use the audio file's creation time where available, with its last
+modified time as a fallback.
+
 Autoplay is off initially. The repeat button cycles through three modes.
 
 - **Repeat off** plays through to the end of the queue when Autoplay is on.
@@ -42,7 +48,7 @@ Shuffle gives each matching song a turn, and **Previous song** retraces shuffle
 history. Turning Autoplay off during Repeat queue returns to Repeat off.
 
 The URL remembers autoplay, repeat mode, shuffle, the shuffle seed, current song and sequence
-position, plus the library search and status filter. Bookmark or copy it to return
+position, plus the library search, status filter, and sort. Bookmark or copy it to return
 to the same sequence, including its history, without relying on browser storage.
 Restoration waits for the library to load; your browser may require pressing **Play**.
 Songs restart from the beginning. Adding or removing library tracks can change the
@@ -163,21 +169,21 @@ cd client && npm install
 
 ## Running
 
-Start the API server and the frontend dev server in two separate terminals:
+Start the API and Vite development servers together:
 
 ```bash
-# Terminal 1 — backend (Flask + Socket.IO)
-make run_api
-
-# Terminal 2 — frontend (Vite dev server)
-make run_web
+make dev
 ```
 
-Then open [http://localhost:5173](http://localhost:5173) in your browser.
+Open [http://127.0.0.1:5173](http://127.0.0.1:5173). Press **Ctrl+C** in the
+terminal to stop both servers. The API waits for any active downloads and device
+sync to finish before exiting.
 
-`make run_api` fixes the development backend at `127.0.0.1:5000`, which is where the Vite proxy sends API and Socket.IO traffic. It also passes `--no-browser` and `--dev`, because Vite owns the development UI at port 5173 and needs its origin enabled for Socket.IO. Packaged desktop builds still select an available port and open the browser automatically.
+On systems without Make, run `uv run python scripts/dev.py` from the repository
+root. To start the services individually, use `make run_api` and `make run_web`.
 
-The `--output-dir` flag (set in the Makefile) controls where the development library and logs are written. It is `./data` for `make run_api`.
+The Vite proxy sends API and Socket.IO traffic to `127.0.0.1:5000`. The development
+API writes its library and logs to `./data`.
 
 ### Desktop releases
 
@@ -245,7 +251,7 @@ The tray is optional for native Windows CLI/development runs:
 uv run twitch-spy --dev --port 5000 --output-dir ./data --no-browser --tray
 ```
 
-Start Vite separately as usual; development tray links open `http://localhost:5173`. Source/CLI runs default to no tray. Use `--no-tray` to disable it in the executable, including headless or service sessions. `--no-browser` only suppresses automatic browser launch. Linux/WSL runs do not create a Windows tray icon. If tray initialization fails, the app logs the error and retains its existing browser-controlled lifecycle.
+For this invocation, start Vite with `make run_web`. Development tray links open `http://localhost:5173`. Source/CLI runs default to no tray. Use `--no-tray` to disable it in the executable, including headless or service sessions. `--no-browser` only suppresses automatic browser launch. Linux/WSL runs do not create a Windows tray icon. If tray initialization fails, the app logs the error and retains its existing browser-controlled lifecycle.
 
 Select **Health and logs** in the UI (or the tray's health action) for backend status, uptime, download/sync activity, CPU, working-set/RSS memory, threads, live child processes, and recent application logs. Metrics refresh every two seconds only while the panel is open and the tab is visible; Pause freezes the view. CPU uses 100% per logical core and needs two samples. Values cover the backend and its live descendants, not whole-system usage, the browser, or the separate Vite server. Shared memory may be counted more than once; short-lived subprocesses can fall between samples. The panel reports backend reachability and activity, not whether an individual download is making progress.
 
