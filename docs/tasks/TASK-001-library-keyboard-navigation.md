@@ -1,6 +1,6 @@
 ---
 id: TASK-001
-status: in-progress
+status: review
 dependencies: []
 ---
 
@@ -24,10 +24,10 @@ current song playing. Preserve mouse controls and existing playback rules.
 
 ## Acceptance
 
-- [ ] A keyboard user can enter and leave the grid with Tab or Shift+Tab without traversing every tile. Retry and error details remain keyboard accessible.
+- [x] A keyboard user can enter and leave the grid with Tab or Shift+Tab without traversing every tile. Retry and error details remain keyboard accessible.
 - [ ] Focus is clearly distinct from Now Playing and scrolls into view above the player. Moving focus never starts playback. Enter plays a finished audio tile once and respects existing restrictions on other tiles.
-- [ ] Movement follows the current filtered and sorted layout after resizing or opening the queue. Moving into the next batch reveals more loaded matches beyond the initial 48 without losing focus.
-- [ ] The search shortcuts above work with the queue open or closed. Clearing behaves like Clear search, preserving sort, status and current playback. A short visible hint near search explains the keys.
+- [x] Movement follows the current filtered and sorted layout after resizing or opening the queue. Moving into the next batch reveals more loaded matches beyond the initial 48 without losing focus.
+- [x] The search shortcuts above work with the queue open or closed. Clearing behaves like Clear search, preserving sort, status and current playback. A short visible hint near search explains the keys.
 - [ ] Preserve typing (including literal slashes), text composition, modified shortcuts, sliders, dropdowns, nested controls, dialogs and disabled search in screenshot mode. Only consume keys handled by the active control.
 
 ## Verification
@@ -43,8 +43,16 @@ indicator is easy to follow against different artwork.
 
 ## Checkpoint
 
-Branch `codex/task-001-library-keyboard-navigation` started from `7930184`
-with the approved scope from planning `023962f`. Implemented grid navigation,
-search shortcuts, focus styling and browser coverage. Library, queue, volume,
-music controls and screenshot checks passed during development. Recheck the
-final hint and focus styling before hands-on review.
+The authoritative record is on local branch `codex/task-001-library-keyboard-navigation`.
+Tested implementation `f688e9db43c6c97f531ecc2bb70e80347ae58644` with a clean
+checkout. Only this review record changed afterward. No PR yet.
+
+- All 144 pytest tests, frontend lint and the production build passed.
+- Edge browser checks passed for library, playback queue, music controls,
+  volume and screenshot mode. They covered single activation, failed tracks,
+  nested controls, layout changes, batch expansion and Escape during composition.
+- Inspected `dist/library-keyboard.png` with synthetic artwork. The cyan focus
+  ring was visible above the dock beside the purple playing track.
+
+Next, run the hands-on review above with varied artwork and confirm keyboard
+behavior with a real input method and open dialogs before finalizing.
