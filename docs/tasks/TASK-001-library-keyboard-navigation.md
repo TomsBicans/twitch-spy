@@ -1,6 +1,6 @@
 ---
 id: TASK-001
-status: review
+status: done
 dependencies: []
 ---
 
@@ -29,14 +29,15 @@ current song playing. Preserve mouse controls and existing playback rules.
 - [x] Toggle the queue with Q, cross between the grid and sidebar, restore the last highlight on each side, browse beyond both batch boundaries without changing playback, and play a highlighted entry while keeping keyboard focus.
 
 - [x] A keyboard user can enter and leave the grid with Tab or Shift+Tab without traversing every tile. Retry and error details remain keyboard accessible.
-- [ ] Focus is clearly distinct from Now Playing and scrolls into view above the player. Moving focus never starts playback. Enter plays a finished audio tile once and respects existing restrictions on other tiles.
+- [x] Focus is clearly distinct from Now Playing and scrolls into view above the player. Moving focus never starts playback. Enter plays a finished audio tile once and respects existing restrictions on other tiles.
 - [x] Movement follows the current filtered and sorted layout after resizing or opening the queue. Moving into the next batch reveals more loaded matches beyond the initial 48 without losing focus.
 - [x] The search shortcuts above work with the queue open or closed. Clearing behaves like Clear search, preserving sort, status and current playback. A short visible hint near search explains the keys.
-- [ ] Preserve typing (including literal slashes), text composition, modified shortcuts, sliders, dropdowns, nested controls, dialogs and disabled search in screenshot mode. Only consume keys handled by the active control.
+- [x] Preserve typing (including literal slashes), text composition, modified shortcuts, sliders, dropdowns, nested controls, dialogs and disabled search in screenshot mode. Only consume keys handled by the active control.
 
 ## Verification
 
-Extend `tests/check_library_browser.py` and run `uv run --with playwright python tests/check_library_browser.py`.
+With Vite on port 5173, run `uv run --with playwright python tests/check_library_browser.py`
+and `uv run --with playwright python tests/check_playback_queue_browser.py`.
 Cover empty results, a partial last row, crossing the first batch and changing column count.
 Check volume arrows and queue dismissal with their existing browser tests.
 
@@ -50,11 +51,12 @@ across and down, then press Enter. Press / and Escape to restore the full
 filtered list. Confirm the song continues, the queue stays open and the focus
 indicator is easy to follow against different artwork.
 
-## Checkpoint
+## Completion
 
-The authoritative record is on local branch `codex/task-001-library-keyboard-navigation`.
-Tested implementation `aec8440fa9e1c121d97b79642784cbc0177583ad` with a clean
-checkout. Only this review record changed afterward. No PR yet.
+[PR #25](https://github.com/TomsBicans/twitch-spy/pull/25) adds keyboard navigation
+across search, the library and the playback queue. The tested implementation was
+`aec8440fa9e1c121d97b79642784cbc0177583ad`. Linux and Windows CI passed on
+`9ae5177`, which changed only this record after local verification.
 
 - All 144 pytest tests, frontend lint and the production build passed.
 - Edge browser checks passed for library, playback queue, music controls,
@@ -65,5 +67,5 @@ checkout. Only this review record changed afterward. No PR yet.
   Enter activation in both directions. The cyan outline in `dist/queue-keyboard.png`
   distinguishes keyboard focus from the purple playing track.
 
-Next, run the hands-on review above with varied artwork and confirm keyboard
-behavior with a real input method and open dialogs before finalizing.
+The user accepted the feature after about ten minutes of hands-on testing and
+reported that the shortcuts felt intuitive and responsive.
