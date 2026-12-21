@@ -55,7 +55,8 @@ export default function PlaybackQueue({currentTrack, history, upcoming, shuffle,
         const previousFocus = document.activeElement;
         closeRef.current?.focus({preventScroll: true});
         const onKeyDown = (event: KeyboardEvent) => {
-            if (event.key !== "Escape" || event.defaultPrevented || document.fullscreenElement
+            if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || event.keyCode === 229
+                || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || document.fullscreenElement
                 || document.querySelector("dialog[open]")) return;
             event.preventDefault();
             close.current();

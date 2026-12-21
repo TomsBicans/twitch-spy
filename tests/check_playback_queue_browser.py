@@ -288,6 +288,35 @@ async def main() -> None:
         await expect(page.locator("audio")).to_have_attribute(
             "src", "http://127.0.0.1:5173/audio/Track%200063",
         )
+        await page.get_by_role("button", name="Show playback queue").click()
+        await search.fill("Track 00")
+        await search.dispatch_event("keydown", {"key": "Escape", "isComposing": True})
+        await search.press("Shift+Escape")
+        await expect(search).to_have_value("Track 00")
+        await expect(panel).to_be_visible()
+        await search.press("ArrowDown")
+        cards = page.locator('[class*="gridContainer"] > [role="button"]')
+        await expect(cards.first).to_be_focused()
+        for _ in range(4):
+            await page.keyboard.press("ArrowDown")
+        await expect(cards.nth(12)).to_be_focused()
+        tile = await cards.nth(12).bounding_box()
+        dock = await page.locator('[class*="nowPlayingDock"]').bounding_box()
+        assert tile and dock and tile["y"] + tile["height"] < dock["y"]
+        await page.keyboard.press("Enter")
+        await expect(panel.locator('[data-queue-state="current"]')).to_contain_text("Track 0052")
+        await page.keyboard.press("ArrowRight")
+        await expect(cards.nth(13)).to_be_focused()
+        await expect(cards.nth(13)).to_have_css("outline-style", "solid")
+        await page.screenshot(path="dist/library-keyboard.png", animations="disabled")
+        await page.keyboard.press("/")
+        await page.keyboard.press("Escape")
+        await expect(search).to_have_value("")
+        await expect(search).to_be_focused()
+        await expect(sort).to_have_value("shortest")
+        await expect(panel.locator('[data-queue-state="current"]')).to_contain_text("Track 0052")
+        await page.keyboard.press("Escape")
+        await expect(panel).to_have_count(0)
         assert not errors, errors
         await browser.close()
     print(

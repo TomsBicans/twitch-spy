@@ -1,4 +1,5 @@
 import React, {useEffect, useMemo, useRef, useState} from "react";
+import {flushSync} from "react-dom";
 import {Socket} from "socket.io-client";
 import {X} from "lucide-react";
 import {type Atom, CONTENT_MODE, ProcessingStates} from "../backend/models.ts";
@@ -51,11 +52,29 @@ function sortJobs(jobs: Atom[], sort: LibrarySort): Atom[] {
     });
 }
 
-const SongCard = React.memo(({job, onClick, isPlaying, onRetry}: {
+function isLibraryKey(event: KeyboardEvent): boolean {
+    return !event.defaultPrevented && !event.isComposing && event.keyCode !== 229
+        && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey
+        && !document.fullscreenElement && !document.querySelector('dialog[open], [role="dialog"]');
+}
+
+function adjacentIndex(key: string, index: number, columns: number): number | undefined {
+    switch (key) {
+        case "ArrowLeft": return index % columns === 0 ? undefined : index - 1;
+        case "ArrowRight": return (index + 1) % columns === 0 ? undefined : index + 1;
+        case "ArrowUp": return index - columns;
+        case "ArrowDown": return index + columns;
+    }
+}
+
+const SongCard = React.memo(({job, onClick, isPlaying, onRetry, active, onFocus, onNavigate}: {
     job: Atom;
     onClick: () => void;
     isPlaying: boolean;
     onRetry: () => void;
+    active: boolean;
+    onFocus: () => void;
+    onNavigate: (event: React.KeyboardEvent<HTMLDivElement>) => void;
 }) => {
     const screenshotMode = useScreenshotMode();
     const cardRef = useRef<HTMLDivElement>(null);
@@ -84,17 +103,21 @@ const SongCard = React.memo(({job, onClick, isPlaying, onRetry}: {
     const statusClass = styles[status] ?? "";
 
     const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+        if (event.target !== event.currentTarget || !isLibraryKey(event.nativeEvent)) return;
         if (event.key === "Enter" || event.key === " ") {
             event.preventDefault();
-            onClick();
+            if (!event.repeat || event.key === " ") onClick();
+            return;
         }
+        onNavigate(event);
     };
 
     return (
         <div
             ref={cardRef}
             role="button"
-            tabIndex={0}
+            tabIndex={active ? 0 : -1}
+            onFocus={onFocus}
             className={`${styles.card} ${statusClass} ${
                 isPlaying ? styles.playing : ""
             }`}
@@ -117,7 +140,7 @@ const SongCard = React.memo(({job, onClick, isPlaying, onRetry}: {
                         onClick={(event) => event.stopPropagation()}
                         onKeyDown={(event) => event.stopPropagation()}
                     >
-                        <summary>Error details</summary>
+                        <summary tabIndex={active ? 0 : -1}>Error details</summary>
                         <pre>{screenshotMode ? "Demo download could not be completed. Try again later."
                             : job.error_message || "Error details were not recorded. Retry this download to capture the reason."}</pre>
                     </details>
@@ -125,6 +148,7 @@ const SongCard = React.memo(({job, onClick, isPlaying, onRetry}: {
                 {RETRIABLE_STATES.has(job.status) && (
                     <button
                         className={styles.retryButton}
+                        tabIndex={active ? 0 : -1}
                         disabled={screenshotMode}
                         onClick={(e) => { e.stopPropagation(); onRetry(); }}
                         aria-label="Retry download"
@@ -160,13 +184,32 @@ export const JobList = ({
     const [localSearch, setLocalSearch] = useState(DEFAULT_LIBRARY_FILTER.search);
     const [localSort, setLocalSort] = useState(DEFAULT_LIBRARY_FILTER.sort);
     const searchInputRef = useRef<HTMLInputElement>(null);
+    const gridRef = useRef<HTMLDivElement>(null);
+    const [focusedId, setFocusedId] = useState<string>();
     const selectedJobProcessingState = filter?.status ?? localStatus;
     const searchQuery = filter?.search ?? localSearch;
     const sort = filter?.sort ?? localSort;
 
     useEffect(() => {
         setVisibleCount(PAGE_SIZE);
+        setFocusedId(undefined);
     }, [searchQuery, selectedJobProcessingState, sort]);
+
+    useEffect(() => {
+        const handleSlash = (event: KeyboardEvent) => {
+            if (event.key !== "/" || !isLibraryKey(event)) return;
+            const target = event.target;
+            if (!(target instanceof HTMLElement) || target.isContentEditable) return;
+            if (target !== document.body && target.parentElement !== gridRef.current) return;
+            const input = searchInputRef.current;
+            if (!input || input.disabled || input.closest("[inert]") || !input.getClientRects().length) return;
+            event.preventDefault();
+            input.focus();
+            input.select();
+        };
+        document.addEventListener("keydown", handleSlash);
+        return () => document.removeEventListener("keydown", handleSlash);
+    }, []);
 
     useEffect(() => {
         let controller: AbortController;
@@ -300,6 +343,42 @@ export const JobList = ({
         (job) => job.status === ProcessingStates.FINISHED && job.content_type === CONTENT_MODE.AUDIO,
     ), [filteredJobs]);
 
+    const visibleJobs = filteredJobs.slice(0, visibleCount);
+    const activeId = visibleJobs.some(job => job.id === focusedId) ? focusedId : visibleJobs[0]?.id;
+
+    const focusCard = (index: number) => {
+        if (index >= visibleCount) {
+            flushSync(() => setVisibleCount(count => count + PAGE_SIZE));
+        }
+        const card = gridRef.current?.children[index] as HTMLElement | undefined;
+        card?.focus({preventScroll: true});
+        card?.scrollIntoView({block: "nearest"});
+    };
+
+    const handleSearchKey = (event: React.KeyboardEvent<HTMLInputElement>) => {
+        if (!isLibraryKey(event.nativeEvent)) return;
+        if (event.key === "Escape" && searchQuery) {
+            event.preventDefault();
+            updateSearch("");
+        } else if (event.key === "ArrowDown" && visibleJobs.length) {
+            event.preventDefault();
+            focusCard(0);
+        }
+    };
+
+    const navigate = (event: React.KeyboardEvent<HTMLDivElement>, index: number) => {
+        const grid = gridRef.current;
+        const input = searchInputRef.current;
+        if (!grid || !input) return;
+        if (!event.key.startsWith("Arrow")) return;
+        const columns = getComputedStyle(grid).gridTemplateColumns.split(" ").length;
+        const next = adjacentIndex(event.key, index, columns);
+        event.preventDefault();
+        if (next === undefined || next >= filteredJobs.length) return;
+        if (next < 0) input.focus();
+        else focusCard(next);
+    };
+
     useEffect(() => {
         onPoolChanged?.(playablePool);
     }, [onPoolChanged, playablePool]);
@@ -358,6 +437,7 @@ export const JobList = ({
                         value={screenshotMode ? "" : searchQuery}
                         disabled={screenshotMode}
                         onChange={event => updateSearch(event.target.value)}
+                        onKeyDown={handleSearchKey}
                         className={styles.searchInput}
                         aria-label="Search tracks"
                     />
@@ -367,6 +447,13 @@ export const JobList = ({
                             searchInputRef.current?.focus();
                         }}><X size={18} aria-hidden="true"/></button>}
                 </div>
+                {!screenshotMode && <div className={styles.keyHint}>
+                    <span><kbd>/</kbd> Search</span>
+                    <span><kbd>Esc</kbd> Clear</span>
+                    <span><kbd>↓</kbd> Browse</span>
+                    <span><kbd>← ↑ ↓ →</kbd> Move</span>
+                    <span><kbd>Enter</kbd> Play</span>
+                </div>}
             </div>
             {loading && (
                 <p className={styles.loadingText} role="status">
@@ -381,7 +468,7 @@ export const JobList = ({
                     {!scanFailed && <button className={styles.filterSelect} onClick={() => setReloadKey((key) => key + 1)}>Retry loading</button>}
                 </div>
             )}
-            <div className={styles.gridContainer}>
+            <div className={styles.gridContainer} ref={gridRef}>
                 {loading && jobs.length === 0 ? (
                     Array.from({length: 6}, (_, index) => (
                         <div key={index} className={styles.skeletonCard} aria-hidden="true">
@@ -395,10 +482,13 @@ export const JobList = ({
                         <p>{loading ? "More tracks are still loading. Matches will appear here as they arrive." : emptyStateMessage}</p>
                     </div>
                 ) : (
-                    filteredJobs.slice(0, visibleCount).map((job) => (
+                    visibleJobs.map((job, index) => (
                         <SongCard
                             key={job.id}
                             job={job}
+                            active={job.id === activeId}
+                            onFocus={() => setFocusedId(job.id)}
+                            onNavigate={event => navigate(event, index)}
                             onClick={() => handleCardClick(job)}
                             isPlaying={currentTrack === job.content_name}
                             onRetry={() => handleRetry(job)}
