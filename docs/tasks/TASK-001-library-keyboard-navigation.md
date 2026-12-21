@@ -1,6 +1,6 @@
 ---
 id: TASK-001
-status: in-progress
+status: review
 dependencies: []
 ---
 
@@ -26,7 +26,7 @@ current song playing. Preserve mouse controls and existing playback rules.
 
 ## Acceptance
 
-- [ ] Toggle the queue with Q, cross between the grid and sidebar, restore the last highlight on each side, browse beyond both batch boundaries without changing playback, and play a highlighted entry while keeping keyboard focus.
+- [x] Toggle the queue with Q, cross between the grid and sidebar, restore the last highlight on each side, browse beyond both batch boundaries without changing playback, and play a highlighted entry while keeping keyboard focus.
 
 - [x] A keyboard user can enter and leave the grid with Tab or Shift+Tab without traversing every tile. Retry and error details remain keyboard accessible.
 - [ ] Focus is clearly distinct from Now Playing and scrolls into view above the player. Moving focus never starts playback. Enter plays a finished audio tile once and respects existing restrictions on other tiles.
@@ -52,19 +52,18 @@ indicator is easy to follow against different artwork.
 
 ## Checkpoint
 
-Reopened at `fbe2d09` for queue shortcuts and cross-panel navigation.
-The results below predate these changes. Recheck both panels before review.
-
 The authoritative record is on local branch `codex/task-001-library-keyboard-navigation`.
-Tested implementation `f688e9db43c6c97f531ecc2bb70e80347ae58644` with a clean
+Tested implementation `aec8440fa9e1c121d97b79642784cbc0177583ad` with a clean
 checkout. Only this review record changed afterward. No PR yet.
 
 - All 144 pytest tests, frontend lint and the production build passed.
 - Edge browser checks passed for library, playback queue, music controls,
   volume and screenshot mode. They covered single activation, failed tracks,
   nested controls, layout changes, batch expansion and Escape during composition.
-- Inspected `dist/library-keyboard.png` with synthetic artwork. The cyan focus
-  ring was visible above the dock beside the purple playing track.
+- The queue test verified Q outside search, focus restoration in both directions,
+  Tab exit, 41 steps forward and six steps back across batch boundaries, and
+  Enter activation in both directions. The cyan outline in `dist/queue-keyboard.png`
+  distinguishes keyboard focus from the purple playing track.
 
 Next, run the hands-on review above with varied artwork and confirm keyboard
 behavior with a real input method and open dialogs before finalizing.
