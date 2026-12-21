@@ -46,6 +46,65 @@ async def queue_titles(page: Page, state: str = "upcoming") -> list[str]:
     ).all_text_contents()
 
 
+async def check_queue_navigation(page: Page) -> None:
+    press = page.keyboard.press
+    panel = page.locator("#playback-queue")
+    current = panel.locator('[aria-current="true"]')
+    cards = page.locator("[data-library-card]")
+    search = page.get_by_role("textbox", name="Search tracks")
+    await search.fill("")
+    await press("q")
+    await expect(search).to_have_value("q")
+    await expect(panel).to_have_count(0)
+    await press("Escape")
+    await press("ArrowDown")
+    await press("Shift+q")
+    await expect(panel).to_have_count(0)
+    await press("Enter")
+    await press("q")
+    await expect(current).to_be_focused()
+    await expect(current).to_contain_text("Track 0064")
+    await press("ArrowLeft")
+    await expect(cards.first).to_be_focused()
+    for _ in range(2):
+        await press("ArrowRight")
+    await expect(cards.nth(2)).to_be_focused()
+    await press("ArrowRight")
+    await expect(current).to_be_focused()
+    await press("ArrowDown")
+    upcoming = panel.locator('[data-queue-state="upcoming"] button')
+    await expect(upcoming.first).to_be_focused()
+    await expect(upcoming.first).to_have_css("outline-style", "solid")
+    await page.screenshot(path="dist/queue-keyboard.png", animations="disabled")
+    await press("ArrowLeft")
+    await expect(cards.nth(2)).to_be_focused()
+    await press("ArrowRight")
+    await expect(upcoming.first).to_be_focused()
+    await press("Tab")
+    await expect(panel.get_by_role("button", name="Show more songs")).to_be_focused()
+    await press("Shift+Tab")
+    await expect(upcoming.first).to_be_focused()
+    for _ in range(40):
+        await press("ArrowDown")
+    await expect(upcoming.nth(40)).to_be_focused()
+    await expect(upcoming.nth(40)).to_be_in_viewport()
+    await expect(current).to_contain_text("Track 0064")
+    await press("Enter")
+    await expect(current).to_contain_text("Track 0023")
+    await expect(current).to_be_focused()
+    for _ in range(6):
+        await press("ArrowUp")
+    past = panel.locator('[data-queue-state="past"] button')
+    await expect(past.nth(-6)).to_be_focused()
+    await expect(past.nth(-6)).to_be_in_viewport()
+    await press("Enter")
+    await expect(current).to_contain_text("Track 0029")
+    await expect(current).to_be_focused()
+    await press("q")
+    await expect(panel).to_have_count(0)
+    await expect(cards.nth(2)).to_be_focused()
+
+
 async def main() -> None:
     songs = [sortable_track(index) for index in range(65)]
     songs[0]["artist"] = "Night Ensemble"
@@ -317,6 +376,7 @@ async def main() -> None:
         await expect(panel.locator('[data-queue-state="current"]')).to_contain_text("Track 0052")
         await page.keyboard.press("Escape")
         await expect(panel).to_have_count(0)
+        await check_queue_navigation(page)
         assert not errors, errors
         await browser.close()
     print(

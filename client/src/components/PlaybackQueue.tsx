@@ -1,4 +1,6 @@
-import {useEffect, useLayoutEffect, useRef, useState} from "react";
+import {type KeyboardEvent as ReactKeyboardEvent, useEffect, useLayoutEffect, useRef, useState} from "react";
+import {flushSync} from "react-dom";
+import {focusInView, isNavigationKey} from "../keyboard";
 import {History, ListMusic, LocateFixed, Music2, Play, Shuffle, X} from "lucide-react";
 import type {Atom} from "../backend/models";
 import {displayArtist, displayArtwork, displayTitle, useScreenshotMode} from "../screenshotMode";
@@ -19,6 +21,10 @@ interface PlaybackQueueProps {
     onClose: () => void;
 }
 
+function activeLibraryCard() {
+    return document.querySelector<HTMLElement>('[data-library-card][tabindex="0"]');
+}
+
 function Cover({track}: {track: Atom}) {
     const url = displayArtwork(track, useScreenshotMode());
     const [failed, setFailed] = useState<string>();
@@ -34,6 +40,7 @@ export default function PlaybackQueue({currentTrack, history, upcoming, shuffle,
     const screenshotMode = useScreenshotMode();
     const [visible, setVisible] = useState(40);
     const [visibleHistory, setVisibleHistory] = useState(5);
+    const [focusedPosition, setFocusedPosition] = useState(currentPosition);
     const closeRef = useRef<HTMLButtonElement>(null);
     const listRef = useRef<HTMLDivElement>(null);
     const currentRef = useRef<HTMLLIElement>(null);
@@ -53,7 +60,7 @@ export default function PlaybackQueue({currentTrack, history, upcoming, shuffle,
 
     useEffect(() => {
         const previousFocus = document.activeElement;
-        closeRef.current?.focus({preventScroll: true});
+        (currentRef.current ?? closeRef.current)?.focus({preventScroll: true});
         const onKeyDown = (event: KeyboardEvent) => {
             if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || event.keyCode === 229
                 || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || document.fullscreenElement
@@ -64,20 +71,59 @@ export default function PlaybackQueue({currentTrack, history, upcoming, shuffle,
         document.addEventListener("keydown", onKeyDown);
         return () => {
             document.removeEventListener("keydown", onKeyDown);
-            if (previousFocus instanceof HTMLElement && previousFocus.isConnected) {
+            if (document.activeElement?.matches("[data-library-card]") || previousFocus?.matches("[data-library-card]")) {
+                focusInView(activeLibraryCard());
+            } else if (previousFocus instanceof HTMLElement && previousFocus.isConnected) {
                 previousFocus.focus({preventScroll: true});
             }
         };
     }, []);
 
     const previousEntries = history.slice(-visibleHistory);
+    const nextEntries = upcoming.slice(0, visible);
+    const hasFocus = (entry: QueueEntry) => entry.position === focusedPosition;
+    const currentActive = !previousEntries.some(hasFocus) && !nextEntries.some(hasFocus);
+    const navigate = (event: ReactKeyboardEvent<HTMLElement>) => {
+        if (!isNavigationKey(event.nativeEvent)) return;
+        if (event.key === "ArrowLeft") {
+            const card = activeLibraryCard();
+            if (!card || card.closest("[inert]")) return;
+            event.preventDefault();
+            focusInView(card);
+            return;
+        }
+        if (!(event.target instanceof Element)) return;
+        const row = event.target.closest("[data-queue-state]");
+        if (!row) return;
+        if (event.key === "Enter" && event.repeat) {
+            event.preventDefault();
+            return;
+        }
+        if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+        event.preventDefault();
+        const up = event.key === "ArrowUp";
+        if (up && !row.previousElementSibling && history.length > visibleHistory) {
+            flushSync(() => setVisibleHistory(count => count + 40));
+        } else if (!up && !row.nextElementSibling && upcoming.length > visible) {
+            flushSync(() => setVisible(count => count + 40));
+        }
+        const next = up ? row.previousElementSibling : row.nextElementSibling;
+        if (next instanceof HTMLElement) focusInView(next.querySelector("button") ?? next);
+    };
+
     const currentTitle = displayTitle(currentTrack, screenshotMode);
     const currentArtist = displayArtist(currentTrack, screenshotMode);
     const renderEntry = ({track, position}: QueueEntry, past: boolean) => {
         const title = displayTitle(track, screenshotMode);
         const artist = displayArtist(track, screenshotMode);
         return <li key={position} data-queue-state={past ? "past" : "upcoming"} className={past ? styles.past : undefined}>
-            <button type="button" onClick={() => onJump(position)}
+            <button type="button" tabIndex={position === focusedPosition ? 0 : -1}
+                onFocus={() => setFocusedPosition(position)}
+                onClick={() => {
+                    currentRef.current?.focus({preventScroll: true});
+                    setFocusedPosition(position);
+                    onJump(position);
+                }}
                 aria-label={`Play ${title}${artist ? ` by ${artist}` : ""}`} className={styles.track}>
                 <span className={styles.number}>{position < 0 ? <History size={12}/>
                     : String(position + 1).padStart(2, "0")}</span>
@@ -91,7 +137,7 @@ export default function PlaybackQueue({currentTrack, history, upcoming, shuffle,
         </li>;
     };
 
-    return <aside id="playback-queue" aria-label="Playback queue" className={styles.panel}>
+    return <aside id="playback-queue" aria-label="Playback queue" className={styles.panel} onKeyDown={navigate}>
         <header className={styles.header}>
             <div><span className={styles.eyebrow}>Your listening session</span>
                 <h2><ListMusic size={22}/> Queue</h2></div>
@@ -119,7 +165,8 @@ export default function PlaybackQueue({currentTrack, history, upcoming, shuffle,
                 </button>}
                 <ol className={styles.tracks} aria-label="Playback sequence">
                     {previousEntries.map(entry => renderEntry(entry, true))}
-                    <li ref={currentRef} className={styles.current} aria-current="true" data-queue-state="current">
+                    <li ref={currentRef} tabIndex={currentActive ? 0 : -1} onFocus={() => setFocusedPosition(currentPosition)}
+                        className={styles.current} aria-current="true" data-queue-state="current">
                         <span className={styles.eyebrow}>Now playing</span>
                         <div className={styles.currentRow}>
                             <span className={styles.number}>{currentPosition < 0 ? <Music2 size={12}/>
@@ -132,7 +179,7 @@ export default function PlaybackQueue({currentTrack, history, upcoming, shuffle,
                             <span className={styles.soundBars} aria-hidden="true"><i/><i/><i/></span>
                         </div>
                     </li>
-                    {upcoming.slice(0, visible).map(entry => renderEntry(entry, false))}
+                    {nextEntries.map(entry => renderEntry(entry, false))}
                 </ol>
                 {upcoming.length > visible && <button type="button" className={styles.showMore}
                     onClick={() => setVisible(count => count + 40)}>Show more songs</button>}

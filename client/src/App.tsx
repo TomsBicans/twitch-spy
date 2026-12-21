@@ -15,6 +15,7 @@ import Diagnostics from "./components/Diagnostics.tsx";
 import {BACKEND_URL} from "./backend/backend.ts";
 import {io} from "socket.io-client";
 import {useMusicQueue} from "./useMusicQueue";
+import {isNavigationKey} from "./keyboard";
 import {DEFAULT_LIBRARY_FILTER} from "./playbackState";
 
 const socket = io(BACKEND_URL);
@@ -48,6 +49,18 @@ function App() {
         setLibraryReady(ready);
     }, []);
     const [queueOpen, setQueueOpen] = useState(false);
+    useEffect(() => {
+        const toggleQueue = (event: KeyboardEvent) => {
+            if (event.key.toLowerCase() !== "q" || event.repeat || !isNavigationKey(event)) return;
+            const target = event.target;
+            if (!(target instanceof HTMLElement) || target.isContentEditable
+                || target.closest('input, textarea, select, summary, [role="textbox"], [role="slider"]')) return;
+            event.preventDefault();
+            setQueueOpen(open => !open);
+        };
+        document.addEventListener("keydown", toggleQueue);
+        return () => document.removeEventListener("keydown", toggleQueue);
+    }, []);
     const queue = useMusicQueue(pool, library, libraryReady, screenshotMode);
     const {currentTrack} = queue;
     const trackTitle = displayTitle(currentTrack, screenshotMode);

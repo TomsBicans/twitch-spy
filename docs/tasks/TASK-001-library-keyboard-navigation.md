@@ -1,10 +1,10 @@
 ---
 id: TASK-001
-status: review
+status: in-progress
 dependencies: []
 ---
 
-# Browse and play library tracks by keyboard
+# Browse and play library and queue tracks by keyboard
 
 ## Outcome
 
@@ -19,10 +19,14 @@ current song playing. Preserve mouse controls and existing playback rules.
 | / | From a library tile or the unfocused page with the library visible, focus Search tracks and select the query for replacement. |
 | Escape | In a nonempty search, clear the query and keep focus there. Consume this press so the queue stays open. Otherwise preserve existing Escape behavior. |
 | Down | From search, focus the first result. Stay in search if there are no results. |
-| Arrow keys | Move one tile horizontally or one row vertically in the same column. Stay put at missing neighbors. Up from the first row returns to search. |
+| Arrow keys | Move one tile horizontally or one row vertically in the same column. Up from the first row returns to search. Right at the end of a row enters the open queue. Otherwise stay put at missing neighbors. |
+| Q | Toggle the queue outside text entry and protected controls. |
+| Queue arrows | Up and Down browse earlier, current and upcoming songs. Left returns to the last library tile. Enter plays a past or upcoming song. |
 | Enter | Activate the focused tile as a click would. Keep existing Space behavior. |
 
 ## Acceptance
+
+- [ ] Toggle the queue with Q, cross between the grid and sidebar, restore the last highlight on each side, browse beyond both batch boundaries without changing playback, and play a highlighted entry while keeping keyboard focus.
 
 - [x] A keyboard user can enter and leave the grid with Tab or Shift+Tab without traversing every tile. Retry and error details remain keyboard accessible.
 - [ ] Focus is clearly distinct from Now Playing and scrolls into view above the player. Moving focus never starts playback. Enter plays a finished audio tile once and respects existing restrictions on other tiles.
@@ -36,12 +40,20 @@ Extend `tests/check_library_browser.py` and run `uv run --with playwright python
 Cover empty results, a partial last row, crossing the first batch and changing column count.
 Check volume arrows and queue dismissal with their existing browser tests.
 
-For hands-on review, open the queue, press /, type a query, press Down, move
+For hands-on review, play a song, press Q and browse with Up and Down.
+Press Left, move to the library row's right edge and press Right again.
+Confirm the queue highlight returns without changing playback. Press Enter
+to play that entry, then Q to close the panel.
+
+With the queue open and a library tile focused, press /, type a query, press Down, move
 across and down, then press Enter. Press / and Escape to restore the full
 filtered list. Confirm the song continues, the queue stays open and the focus
 indicator is easy to follow against different artwork.
 
 ## Checkpoint
+
+Reopened at `fbe2d09` for queue shortcuts and cross-panel navigation.
+The results below predate these changes. Recheck both panels before review.
 
 The authoritative record is on local branch `codex/task-001-library-keyboard-navigation`.
 Tested implementation `f688e9db43c6c97f531ecc2bb70e80347ae58644` with a clean

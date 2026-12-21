@@ -1,5 +1,6 @@
 import React, {useEffect, useMemo, useRef, useState} from "react";
 import {flushSync} from "react-dom";
+import {focusInView, isNavigationKey} from "../keyboard";
 import {Socket} from "socket.io-client";
 import {X} from "lucide-react";
 import {type Atom, CONTENT_MODE, ProcessingStates} from "../backend/models.ts";
@@ -52,12 +53,6 @@ function sortJobs(jobs: Atom[], sort: LibrarySort): Atom[] {
     });
 }
 
-function isLibraryKey(event: KeyboardEvent): boolean {
-    return !event.defaultPrevented && !event.isComposing && event.keyCode !== 229
-        && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey
-        && !document.fullscreenElement && !document.querySelector('dialog[open], [role="dialog"]');
-}
-
 function adjacentIndex(key: string, index: number, columns: number): number | undefined {
     switch (key) {
         case "ArrowLeft": return index % columns === 0 ? undefined : index - 1;
@@ -103,7 +98,7 @@ const SongCard = React.memo(({job, onClick, isPlaying, onRetry, active, onFocus,
     const statusClass = styles[status] ?? "";
 
     const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-        if (event.target !== event.currentTarget || !isLibraryKey(event.nativeEvent)) return;
+        if (event.target !== event.currentTarget || !isNavigationKey(event.nativeEvent)) return;
         if (event.key === "Enter" || event.key === " ") {
             event.preventDefault();
             if (!event.repeat || event.key === " ") onClick();
@@ -116,6 +111,7 @@ const SongCard = React.memo(({job, onClick, isPlaying, onRetry, active, onFocus,
         <div
             ref={cardRef}
             role="button"
+            data-library-card=""
             tabIndex={active ? 0 : -1}
             onFocus={onFocus}
             className={`${styles.card} ${statusClass} ${
@@ -197,7 +193,7 @@ export const JobList = ({
 
     useEffect(() => {
         const handleSlash = (event: KeyboardEvent) => {
-            if (event.key !== "/" || !isLibraryKey(event)) return;
+            if (event.key !== "/" || !isNavigationKey(event)) return;
             const target = event.target;
             if (!(target instanceof HTMLElement) || target.isContentEditable) return;
             if (target !== document.body && target.parentElement !== gridRef.current) return;
@@ -350,13 +346,12 @@ export const JobList = ({
         if (index >= visibleCount) {
             flushSync(() => setVisibleCount(count => count + PAGE_SIZE));
         }
-        const card = gridRef.current?.children[index] as HTMLElement | undefined;
-        card?.focus({preventScroll: true});
-        card?.scrollIntoView({block: "nearest"});
+        const card = gridRef.current?.children[index];
+        if (card instanceof HTMLElement) focusInView(card);
     };
 
     const handleSearchKey = (event: React.KeyboardEvent<HTMLInputElement>) => {
-        if (!isLibraryKey(event.nativeEvent)) return;
+        if (!isNavigationKey(event.nativeEvent)) return;
         if (event.key === "Escape" && searchQuery) {
             event.preventDefault();
             updateSearch("");
@@ -374,7 +369,12 @@ export const JobList = ({
         const columns = getComputedStyle(grid).gridTemplateColumns.split(" ").length;
         const next = adjacentIndex(event.key, index, columns);
         event.preventDefault();
-        if (next === undefined || next >= filteredJobs.length) return;
+        if (next === undefined || next >= filteredJobs.length) {
+            if (event.key === "ArrowRight") {
+                focusInView(document.querySelector<HTMLElement>('#queue-tracks [tabindex="0"]'));
+            }
+            return;
+        }
         if (next < 0) input.focus();
         else focusCard(next);
     };
@@ -453,6 +453,7 @@ export const JobList = ({
                     <span><kbd>↓</kbd> Browse</span>
                     <span><kbd>← ↑ ↓ →</kbd> Move</span>
                     <span><kbd>Enter</kbd> Play</span>
+                    <span><kbd>Q</kbd> Queue</span>
                 </div>}
             </div>
             {loading && (
