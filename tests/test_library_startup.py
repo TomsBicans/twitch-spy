@@ -1,4 +1,6 @@
 from collections.abc import Iterator
+import csv
+from typing import Any
 from os import stat
 from pathlib import Path
 import threading
@@ -8,9 +10,11 @@ import pytest
 from mutagen.id3 import ID3, TPE1
 
 from twitch_spy.app import Application
+from twitch_spy.database import legacy
 from twitch_spy.media_downloader.atomizer import Atom
+from twitch_spy.media_downloader.audio_metadata import AudioMetadata
 from twitch_spy.media_downloader.constants import CONTENT_MODE, PROCESS_STATUS
-from twitch_spy.media_downloader.storage_manager import LibraryManager, StorageManager
+from twitch_spy.media_downloader.storage_manager import LibraryManager
 
 
 def saved_track(index: int, directory: Path) -> Atom:
@@ -100,10 +104,13 @@ def test_library_cancels_between_tracks_and_preserves_live_jobs(
 def test_library_indexes_folders_once_and_reads_artwork_only_on_request(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
 ) -> None:
-    storage = StorageManager(str(tmp_path))
+    (tmp_path / "storage").mkdir()
+    (tmp_path / "thumbnails").mkdir()
+    (tmp_path / "storage/local_storage.txt").write_text("".join(
+        f"https://youtube.com/watch?v={index},Track {index}\n" for index in range(100)
+    ))
     for index in range(100):
         title = f"Track {index}"
-        storage.add_entry(storage.storage_file, f"https://youtube.com/watch?v={index}", title)
         (tmp_path / f"{title}.mp3").write_bytes(b"audio")
         (tmp_path / "thumbnails" / f"{title}.jpg").write_bytes(b"artwork")
     tags = ID3()
@@ -113,10 +120,15 @@ def test_library_indexes_folders_once_and_reads_artwork_only_on_request(
     audio_path.write_bytes(frame * 20)
     tags.save(audio_path)
     file_times = stat(audio_path)
-    index_files = Mock(wraps=StorageManager._index_files)
-    monkeypatch.setattr(StorageManager, "_index_files", staticmethod(index_files))
-    monkeypatch.setattr(StorageManager, "read_img_base64", Mock(side_effect=AssertionError("Eager artwork read")))
+    index_files = Mock(wraps=legacy.index_files)
+    monkeypatch.setattr(legacy, "index_files", index_files)
+    reader = Mock(wraps=legacy.read_mp3_metadata)
+    monkeypatch.setattr(legacy, "read_mp3_metadata", reader)
     atoms = list(LibraryManager(str(tmp_path)).iter_atoms())
+    assert reader.call_count == len(atoms) == 100
+    reader.reset_mock()
+    atoms = list(LibraryManager(str(tmp_path)).iter_atoms())
+    reader.assert_not_called()
     assert len(atoms) == 100
     assert index_files.call_count == 2
     assert all(atom.media_file_os_path and atom.thumbnail_file_os_path for atom in atoms)
@@ -137,3 +149,68 @@ def test_library_indexes_folders_once_and_reads_artwork_only_on_request(
         assert client.get(job["thumbnail_url"]).status_code == 404
     finally:
         application.job_manager.shutdown()
+
+def ordered_views(rows: list[dict[str, Any]]) -> Iterator[list[dict[str, Any]]]:
+    for query in ("", "māra", "repeat", "video1"):
+        for status in ("all", "finished", "failed"):
+            matches = [
+                row for row in rows
+                if status in ("all", row["status"])
+                and any(query in (row[key] or "").lower() for key in ("url", "content_name", "artist"))
+            ]
+            yield matches
+            for key in ("added_at", "duration_seconds"):
+                for direction in (1, -1):
+                    yield sorted(matches, key=lambda row: (
+                        row[key] is None, direction * (row[key] or 0)
+                    ))
+
+
+def test_paged_library_matches_legacy_views(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    storage = tmp_path / "storage"
+    storage.mkdir()
+    expected = []
+    metadata = {}
+    for status, filename, indices in (
+        ("failed", "failed_downloads.txt", range(3)),
+        ("finished", "local_storage.txt", range(102, 2, -1)),
+    ):
+        with (storage / filename).open("w", newline="") as stream:
+            for index in indices:
+                url = f"https://youtube.com/watch?v=video{index}"
+                title = f"Repeat {index % 3}"
+                path = tmp_path / f"{index}.mp3"
+                path.touch()
+                csv.writer(stream).writerow([url, title, path, "None"])
+                artist = "Māra" if index % 2 else None
+                duration = 10 + index % 5 * 0.0001 if index % 7 else None
+                added = 1700000000 + index % 9 * 0.0001 if index % 4 else None
+                metadata[str(path)] = AudioMetadata(artist, duration, added)
+                expected.append(dict(
+                    url=url, content_name=title, artist=artist, status=status,
+                    media_file_os_path=str(path), duration_seconds=duration,
+                    added_at=added if status == "finished" else None,
+                ))
+
+    monkeypatch.setattr(legacy, "read_mp3_metadata", metadata.__getitem__)
+    for _ in range(2):
+        app = Application(frontend_dir=tmp_path)
+        try:
+            app.audio_library = LibraryManager(str(tmp_path))
+            app.start_library_loading()
+            app.library_thread.join(5)
+            client = app.app.test_client()
+            rows = []
+            while True:
+                page = client.get(f"/library?offset={len(rows)}").json
+                assert page["scan"]["state"] == "complete"
+                assert page["total"] == len(expected)
+                rows.extend({key: job[key] for key in expected[0]} for job in page["jobs"])
+                if page["next_offset"] is None:
+                    break
+            assert list(ordered_views(rows)) == list(ordered_views(expected))
+        finally:
+            app.job_manager.shutdown()
+        metadata.clear()

@@ -284,6 +284,12 @@ Select **Health and logs** in the UI (or the tray's health action) for backend s
 
 Logs are stored in `<output-dir>/logs/application.log`, rotating at 5 MiB with three backups. The UI reads at most 64 KiB / 200 recent lines. The tray's logs action opens the full log directory. CLI users can inspect these same files (for example, `Get-Content ./data/logs/application.log -Tail 100 -Wait`).
 
+The app stores library records in `library.sqlite3` under the output directory.
+On first launch it imports the legacy storage files, reads local MP3 tags and
+keeps the original files unchanged. Interrupted metadata scans resume on the
+next launch. Back up the database with the app closed alongside your media
+and artwork. The old CSV files do not include later downloads or retries.
+
 Useful runtime overrides are `--output-dir`, `--port`, `--no-browser`, `--tray` / `--no-tray`, `--adb-exe`, and `--ffmpeg-location`.
 
 Python installs and desktop builds include yt-dlp's recommended dependencies, including
@@ -388,10 +394,10 @@ Additional startup checks and developer utilities are also version-controlled:
 uv run python -m tests.check_library_packaged  # Latest Windows build, temporary 1,600-track library
 uv run python -m tests.check_splash            # Latest Windows build; opens a browser tab
 uv run python scripts/preview_startup.py       # Windows splash preview and screenshot
-uv run python scripts/benchmark_library_startup.py --baseline HEAD --tracks 1600
+uv run python scripts/benchmark_library_startup.py --baseline 14121e3 --tracks 1800
 ```
 
-The benchmark compares the working tree with the specified Git revision. After committing an optimization, select a revision from before that change with `--baseline`. The packaged checks use `dist/latest-windows.json`; build a Windows executable first. Generated screenshots, logs, and executables stay under the ignored `dist/` directory.
+The benchmark compares first migration and restart with the specified pre-SQLite revision. The packaged checks use `dist/latest-windows.json`; build a Windows executable first. Generated screenshots, logs, and executables stay under the ignored `dist/` directory.
 
 ---
 
