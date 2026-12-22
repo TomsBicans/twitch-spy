@@ -1,6 +1,6 @@
 ---
 id: TASK-002
-status: review
+status: done
 dependencies: []
 ---
 
@@ -122,15 +122,18 @@ Run `uv run pytest tests/test_library_startup.py tests/media_downloader`.
 For UI timing, use a copy of the library, wait for the full count and verify
 a search for an artist near the end of the list.
 
-## Checkpoint
+## Delivery and verification
 
-The feature branch `codex/task-002-sqlite-library` owns this record in
-[draft PR #26](https://github.com/TomsBicans/twitch-spy/pull/26).
+[PR #26](https://github.com/TomsBicans/twitch-spy/pull/26) stores library
+records and download results in SQLite. The one-time import preserves the
+original CSV files. Subsequent launches load metadata directly from SQLite.
 The UI still displays 48 cards initially. It requests up to 512 records
 per subsequent page and checks sooner for a scan that is still running.
 
 Tested implementation `6583a1f49000881ba400a7df696357ce326ae84c` against
-`14121e3` on Windows. The handoff commit changes only this record.
+`14121e3` on Windows. [Linux and Windows CI](https://github.com/TomsBicans/twitch-spy/actions/runs/51068667164)
+passed on `95575a5`, which differs from the tested implementation only in
+this task record.
 
 - `uv run pytest tests/test_library_startup.py tests/media_downloader` passed 38 tests.
 - `uv run --locked python scripts/build.py verify` passed 147 tests, frontend build and lint.
@@ -162,6 +165,8 @@ On restart the backend restored the library in 30–40 ms. From browser
 navigation the full grid took 532–579 ms. Timing excludes the splash screen.
 All runs matched the captured ordered fields, with generated job IDs ignored.
 
-Next, review the draft and CI. For a desktop spot check, restart after import,
-search for a late artist, switch sort modes and play the next track. Confirm
-the same search results and playback order.
+## Desktop acceptance
+
+The user confirmed that roughly 1,700 songs appeared immediately without
+a visible preparation message. The splash screen remained responsive and
+closed in about two to three seconds. Downloading a new song also worked.
