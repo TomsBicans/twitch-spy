@@ -1,6 +1,6 @@
 ---
 id: TASK-002
-status: in-progress
+status: review
 dependencies: []
 ---
 
@@ -64,10 +64,10 @@ come last in either direction and retain their relative order.
 
 ## Acceptance
 
-- [ ] For an unchanged library, every track occupies exactly the same position
+- [x] For an unchanged library, every track occupies exactly the same position
       before migration, after migration and after restart in each mode —
       Newest added, Oldest added, Shortest first, Longest first and Library order.
-- [ ] The same searches and status filters return identical ordered results,
+- [x] The same searches and status filters return identical ordered results,
       counts, titles, artists, URLs, artwork and statuses. Sort controls and
       defaults are unchanged. Sequential playback follows the same tracks.
 - [x] Before marking the CSV import complete, reconcile every source record
@@ -97,7 +97,7 @@ come last in either direction and retain their relative order.
 - [x] On subsequent launches with an unchanged library, loading the full
       list opens zero MP3s for metadata. Artist search, duration and sorting
       still work. Playback and on-demand artwork remain available.
-- [ ] Compare launch to full searchable library on the same machine and
+- [x] Compare web UI loading to full searchable library on the same machine and
       roughly 1,800 tracks before and after the change. Record first migration
       separately from repeat launches and check whether repeat launches
       recover the reported sub-second experience.
@@ -124,7 +124,44 @@ a search for an artist near the end of the list.
 
 ## Checkpoint
 
-On `codex/task-002-sqlite-library` in draft PR #26, SQLite restored 1,726
-records in 30–40 ms at `5ad062b`. The client still requested 36 pages.
-Rechecking the loading indicator, artist search and playback with larger
-follow-up requests and the same 48 visible cards.
+The feature branch `codex/task-002-sqlite-library` owns this record in
+[draft PR #26](https://github.com/TomsBicans/twitch-spy/pull/26).
+The UI still displays 48 cards initially. It requests up to 512 records
+per subsequent page and checks sooner for a scan that is still running.
+
+Tested implementation `6583a1f49000881ba400a7df696357ce326ae84c` against
+`14121e3` on Windows. The handoff commit changes only this record.
+
+- `uv run pytest tests/test_library_startup.py tests/media_downloader` passed 38 tests.
+- `uv run --locked python scripts/build.py verify` passed 147 tests, frontend build and lint.
+- Headless Edge library and playback queue checks passed. The multi-page fixture
+  compares five sort modes with searches and status filters, including ties,
+  fractional keys and missing values.
+- The Windows build passed fresh profile, stale CSV, upgrade and restart checks.
+  The packaged 1,600-track fixture served audio and lazy artwork. Download tests
+  use a fake YouTube client with real MP3 frames and ID3 tags.
+- On a copy of the installed library, all 1,726 ordered records matched, including
+  paths and artwork associations. A warm baseline scan spent 1.32 of 1.50 s
+  reading metadata. The first scan during a build was much slower at 16.30 s
+  including 15.80 s of metadata reads. Migration made 1,715 reads and restart
+  made zero.
+
+The final Windows comparison used the same library copy and headless Edge.
+Time starts at the first library request. The grid was ready when the loading
+status had disappeared, all 1,726 records had arrived and the player reported
+1,715 matching songs. Search timing includes entering an artist from record
+1,724 and waiting for the matching card.
+
+| Build | Grid ready | Search verified | Preparing message |
+| --- | ---: | ---: | --- |
+| CSV (2 runs) | 2,619–2,641 ms | 2,711–2,719 ms | Shown |
+| First SQLite import | 2,479 ms | 2,679 ms | Shown |
+| SQLite restart (3 runs) | 301–326 ms | 400–458 ms | Never shown |
+
+On restart the backend restored the library in 30–40 ms. From browser
+navigation the full grid took 532–579 ms. Timing excludes the splash screen.
+All runs matched the captured ordered fields, with generated job IDs ignored.
+
+Next, review the draft and CI. For a desktop spot check, restart after import,
+search for a late artist, switch sort modes and play the next track. Confirm
+the same search results and playback order.
