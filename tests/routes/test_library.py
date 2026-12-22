@@ -80,6 +80,21 @@ def test_library_rejects_invalid_offset(library_client: FlaskClient, offset: str
     assert library_client.get(f"/library?offset={offset}").status_code == 400
 
 
+def test_library_background_pages_preserve_order(library_client: FlaskClient) -> None:
+    jobs = library_client.get("/library").json["jobs"]
+    for offset in (48, 560, 1072, 1584):
+        page = library_client.get(f"/library?offset={offset}&limit=512").json
+        assert page["next_offset"] == (offset + 512 if offset < 1584 else None)
+        jobs.extend(page["jobs"])
+    assert [job["content_name"] for job in jobs] == [f"Track {i}" for i in range(1622)]
+    assert all("thumbnail_image_in_base64" not in job for job in jobs)
+
+
+@pytest.mark.parametrize("limit", ["-1", "0", "513", "invalid"])
+def test_library_rejects_invalid_limit(library_client: FlaskClient, limit: str) -> None:
+    assert library_client.get(f"/library?limit={limit}").status_code == 400
+
+
 def test_empty_library(library_client: FlaskClient) -> None:
     library_client.application.config[MagicStrings.APP].job_manager.get_all_jobs = lambda: []
     assert library_client.get("/library").json == {

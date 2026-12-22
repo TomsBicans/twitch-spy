@@ -23,6 +23,7 @@ interface JobStatusesProps {
 
 type SelectedProcessingState = ProcessingStates | "all";
 const PAGE_SIZE = 48;
+const BACKGROUND_PAGE_SIZE = 512;
 
 interface LibraryPage {
     jobs: Atom[];
@@ -227,9 +228,11 @@ export const JobList = ({
             setLoading(true);
             setLoadError("");
 
+            let pollDelay = 75;
             const loadPage = async (offset: number) => {
                 try {
-                    const response = await fetch(`${BACKEND_URL}/library?offset=${offset}`, {signal});
+                    const limit = offset === 0 ? PAGE_SIZE : BACKGROUND_PAGE_SIZE;
+                    const response = await fetch(`${BACKEND_URL}/library?offset=${offset}&limit=${limit}`, {signal});
                     if (!response.ok) throw new Error(`Library request failed (${response.status})`);
                     const page: LibraryPage = await response.json();
                     if (signal.aborted) return;
@@ -249,7 +252,8 @@ export const JobList = ({
                     setTotal(page.total);
                     const nextOffset = page.next_offset;
                     if (nextOffset === null && scanActive) {
-                        nextPageTimer = setTimeout(() => void loadPage(offset + page.jobs.length), 500);
+                        nextPageTimer = setTimeout(() => void loadPage(offset + page.jobs.length), pollDelay);
+                        pollDelay = Math.min(500, pollDelay * 2);
                     } else if (nextOffset === null) {
                         setLoading(false);
                         if (page.scan?.state === "failed") {
