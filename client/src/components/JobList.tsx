@@ -257,8 +257,7 @@ export const JobList = ({
                         }
                         socket.emit("request_statistics");
                     } else {
-                        // Give the browser a chance to paint before requesting another batch.
-                        nextPageTimer = setTimeout(() => void loadPage(nextOffset), 50);
+                        void loadPage(nextOffset);
                     }
                 } catch (error) {
                     if (signal.aborted) return;

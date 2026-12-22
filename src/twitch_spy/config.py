@@ -1,6 +1,7 @@
 import os.path as path
 import os
 
+OUTPUT_DIR: str
 STREAM_DOWNLOADS: str = None
 LOG_DIR: str = None
 AUDIO_LIBRARY: str = None
@@ -16,8 +17,9 @@ def create_directory_if_not_exists(directory_path: str):
 
 
 def init(output_dir: str, android_dest: str = "/sdcard/SdCardBackup/Music", adb_exe: str | None = None, ffmpeg_location: str | None = None):
-    global STREAM_DOWNLOADS, LOG_DIR, AUDIO_LIBRARY, ANDROID_DEST, ADB_EXE, FFMPEG_LOCATION
+    global OUTPUT_DIR, STREAM_DOWNLOADS, LOG_DIR, AUDIO_LIBRARY, ANDROID_DEST, ADB_EXE, FFMPEG_LOCATION
     output_dir = path.abspath(output_dir)
+    OUTPUT_DIR = output_dir
     STREAM_DOWNLOADS = path.join(output_dir, "stream_downloads")
     LOG_DIR = path.join(output_dir, "logs")
     AUDIO_LIBRARY = path.join(STREAM_DOWNLOADS, "audio_library")

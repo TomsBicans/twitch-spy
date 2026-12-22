@@ -16,6 +16,7 @@ from werkzeug.serving import BaseWSGIServer, make_server
 import twitch_spy.config as config
 import twitch_spy.event_dispatcher as event_dispatcher
 import twitch_spy.util as util
+from twitch_spy.database.connection import LibraryError
 from twitch_spy.desktop import open_directory, resource_path
 from twitch_spy.diagnostics import ProcessMetrics, recent_logs
 from twitch_spy.media_downloader.atomizer import Atom
@@ -138,11 +139,14 @@ class Application:
                 if len(batch) >= 48:
                     publish()
             publish()
-        except Exception:
+        except Exception as error:
             logger.exception("Background library loading failed")
             with self.library_lock:
                 self._library_status.update(
-                    state="failed", error="Could not finish loading your library. Check Health and logs for details.",
+                    state="failed",
+                    error=str(error) if isinstance(error, LibraryError) else (
+                        "Could not finish loading your library. Check Health and logs for details."
+                    ),
                 )
         else:
             with self.library_lock:

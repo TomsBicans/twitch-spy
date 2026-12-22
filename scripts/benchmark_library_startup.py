@@ -11,13 +11,13 @@ from twitch_spy import config
 
 repository = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument("--baseline", default="HEAD", help="Git revision before the optimization")
+parser.add_argument("--baseline", default="14121e3", help="Git revision before the optimization")
 parser.add_argument("--tracks", type=int, default=1600)
 args = parser.parse_args()
 if args.tracks < 1:
     parser.error("--tracks must be positive")
 config.init(str(repository / "dist/benchmark-data"))
-from twitch_spy.media_downloader.storage_manager import LibraryManager, StorageManager
+from twitch_spy.media_downloader.storage_manager import LibraryManager
 
 source = subprocess.check_output(
     ["git", "show", f"{args.baseline}:src/twitch_spy/media_downloader/storage_manager.py"],
@@ -27,7 +27,7 @@ previous = types.ModuleType("previous_storage")
 exec(compile(source, "previous_storage.py", "exec"), previous.__dict__)
 with tempfile.TemporaryDirectory(prefix="library-benchmark-") as temporary:
     root = Path(temporary)
-    storage = StorageManager(temporary)
+    storage = previous.StorageManager(temporary)
     for index in range(args.tracks):
         title = f"Benchmark Track {index:04d}"
         storage.add_entry(storage.storage_file, f"https://youtube.com/watch?v={index}", title)
@@ -37,7 +37,11 @@ with tempfile.TemporaryDirectory(prefix="library-benchmark-") as temporary:
     old = previous.LibraryManager(temporary).count_atoms()
     old_elapsed = time.perf_counter() - started
     started = time.perf_counter()
+    migrated = list(LibraryManager(temporary).iter_atoms())
+    migration_elapsed = time.perf_counter() - started
+    started = time.perf_counter()
     new = list(LibraryManager(temporary).iter_atoms())
     new_elapsed = time.perf_counter() - started
-    assert len(old) == len(new) == args.tracks
+    assert len(old) == len(new) == len(migrated) == args.tracks
+    print(f"First migration {migration_elapsed:.3f}s")
     print(f"{args.tracks} tracks: old {old_elapsed:.3f}s, new {new_elapsed:.3f}s; {old_elapsed/new_elapsed:.1f}x faster")

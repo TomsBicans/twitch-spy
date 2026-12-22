@@ -69,8 +69,7 @@ class YouTubeHandler(PlatformHandler):
         logger.debug(f"content handler: {content_handler} selected for job: {atom}")
         try:
             content_handler(atom)
-            storage_manager.mark_successful_download(atom.url, title=atom.content_title)
-            storage_manager.remove_failed_entry(atom.url)
+            storage_manager.mark_successful_download(atom)
         except Exception as exc:
             atom.error_message = f"{type(exc).__name__}: {exc}"
             logger.exception("Download failed for job %s (%s)", atom.id, atom.url)

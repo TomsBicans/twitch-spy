@@ -48,7 +48,7 @@ def _run(progress: "StartupProgress") -> None:
         subprocess.run([adb_exe, "version"], check=True, stdout=subprocess.DEVNULL)
         return
 
-    instance_dir = Path(output_dir) if args.dev else user_data_dir()
+    instance_dir = Path(output_dir)
     lock = InstanceLock(instance_dir / ("dev-instance.json" if args.dev else "instance.json"))
     existing = lock.running_instance()
     if existing:

@@ -176,6 +176,7 @@ class YoutubeDownloader:
                     thumbnail_path, filename
                 )
                 if thumbnail_path and path.exists(thumbnail_path):
+                    atom.thumbnail_file_os_path = thumbnail_path
                     with open(thumbnail_path, "rb") as f:
                         atom.thumbnail_image_in_base64 = base64.b64encode(f.read()).decode("utf-8")
             except Exception as e:
