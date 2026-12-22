@@ -288,7 +288,7 @@ const MusicPlayer: React.FC<AudioPlayerProps> = ({entry, onPlaybackReady, onTrac
             </div>
             <button type="button" className={styles.queueButton} onClick={onQueueToggle}
                 aria-label={queueOpen ? "Hide playback queue" : "Show playback queue"}
-                aria-expanded={queueOpen} aria-controls="playback-queue" title="Playback queue">
+                aria-expanded={queueOpen} aria-controls="playback-queue" aria-keyshortcuts="q" title="Playback queue (Q)">
                 <ListMusic size={21}/><span>Queue</span>
             </button>
             {playerError && <p role="alert" className={styles.playerError}>{screenshotMode

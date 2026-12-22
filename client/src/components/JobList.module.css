@@ -71,6 +71,25 @@ select.filterSelect {
   gap: 12px;
 }
 
+.keyHint {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  align-self: center;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+.keyHint kbd {
+  display: inline-block;
+  padding: 1px 5px;
+  border: 1px solid var(--border-muted);
+  border-radius: 5px;
+  background: var(--surface-raised);
+  color: var(--text-primary);
+  font: inherit;
+}
+
 .searchField {
   position: relative;
   flex: 1 1 280px;
@@ -141,11 +160,13 @@ select.filterSelect {
   contain-intrinsic-size: 0 260px;
 }
 
-.card:focus-visible,
-.card:focus {
-  outline: none;
-  border-color: rgba(124, 92, 255, 0.5);
-  box-shadow: 0 20px 40px -30px rgba(124, 92, 255, 0.6);
+.card, .searchInput, .retryButton, .errorDetails summary {
+  scroll-margin-block: 10px calc(var(--player-dock-height, 0px) + 10px);
+}
+
+.card:focus-visible {
+  outline: 3px solid #83f5ed;
+  outline-offset: 3px;
 }
 
 .card:hover {

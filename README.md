@@ -60,7 +60,20 @@ Click a previous or upcoming song to move to that position. The panel opens near
 the current song; use **Current** to return to it after browsing. **Show earlier
 songs** reveals more history, up to 200 entries. The panel sits beside expanded
 artwork on larger screens and opens as a drawer on smaller screens. Close it with
-the close button, the **Queue** button, or **Escape**; playback continues.
+the close button, the **Queue** button, or **Escape**. If the search field has
+focus and contains text, the first **Escape** clears it and leaves the queue open.
+
+**Keyboard shortcuts** — The cyan outline marks keyboard focus. Browsing leaves
+the current song playing until you choose another one.
+
+| Key | Action |
+| --- | --- |
+| `/` | From a library tile or the unfocused page, focus search and select the query. |
+| `↓` in search | Focus the first result. |
+| Arrow keys | Move between tiles. Press Up from the first row to return to search. |
+| `Q` | Open or close the queue when you're not typing. |
+| `→` at the end of a row | Enter the open queue. Use Up and Down to browse, then Left to return to the library. |
+| `Enter` | Play the focused audio track or jump to a previous or upcoming queue entry. |
 
 Use **Expand artwork** beside the thumbnail in the bottom player to fill the main
 area with the current track's artwork and a blurred ambient backdrop. The bottom

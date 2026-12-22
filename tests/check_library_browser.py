@@ -3,7 +3,7 @@
 import asyncio
 from urllib.parse import parse_qs, urlparse
 
-from playwright.async_api import Route, async_playwright, expect
+from playwright.async_api import Page, Route, async_playwright, expect
 from twitch_spy.media_downloader.constants import CONTENT_MODE
 
 
@@ -12,6 +12,7 @@ import React from '/node_modules/.vite/deps/react.js';
 import JobList from '/src/components/JobList.tsx';
 import JobOverview from '/src/components/JobOverview.tsx';
 const handlers = new Map();
+window.selections = [];
 window.testSocket = {
     connected: true,
     sent: [],
@@ -28,7 +29,7 @@ export default function App() {
         React.createElement(JobOverview, {socket: window.testSocket}),
         React.createElement(JobList, {
             socket: window.testSocket,
-            onMusicSelected: job => { window.selectedTrack = job; },
+            onMusicSelected: job => window.selections.push(job.id),
         })
     );
 }
@@ -51,6 +52,70 @@ def sortable_track(index: int) -> dict[str, object]:
         "duration_seconds": 1700 - index if index != 1 else None,
         "added_at": 1_700_000_000 + index if index != 1 else None,
     }
+
+
+async def check_keyboard(page: Page) -> None:
+    search = page.get_by_role("textbox", name="Search tracks")
+    cards = page.locator('[class*="gridContainer"] > [role="button"]')
+    press = page.keyboard.press
+    sort = page.get_by_role("combobox", name="Sort")
+    await sort.press("/")
+    await expect(sort).to_be_focused()
+    await sort.blur()
+    await press("/")
+    await expect(search).to_be_focused()
+    await press("/")
+    await expect(search).to_have_value("/")
+    await search.fill("missing song")
+    await press("ArrowDown")
+    await expect(search).to_be_focused()
+    await press("Escape")
+    await expect(search).to_have_value("")
+    await press("Tab")
+    await expect(cards.first).to_be_focused()
+    await press("Tab")
+    await expect(page.get_by_role("button", name="Show more tracks")).to_be_focused()
+    await press("Shift+Tab")
+    await expect(cards.first).to_be_focused()
+    await press("ArrowLeft")
+    await press("Control+ArrowRight")
+    await expect(cards.first).to_be_focused()
+    await press("ArrowDown")
+    await expect(cards.nth(4)).to_be_focused()
+    await page.set_viewport_size({"width": 920, "height": 768})
+    await press("ArrowDown")
+    await expect(cards.nth(7)).to_be_focused()
+    await cards.nth(47).focus()
+    await press("ArrowRight")
+    await expect(cards.nth(47)).to_be_focused()
+    await press("ArrowDown")
+    await expect(cards).to_have_count(96)
+    await expect(cards.nth(50)).to_be_focused()
+    await expect(cards.nth(50)).to_be_in_viewport(ratio=0.99)
+    assert await page.evaluate("window.selections") == ["47"]
+    await press("Enter")
+    await cards.nth(50).dispatch_event("keydown", {"key": "Enter", "repeat": True})
+    await press("Control+Enter")
+    assert await page.evaluate("window.selections") == ["47", "1571"]
+    await page.set_viewport_size({"width": 1366, "height": 768})
+    await press("/")
+    await page.keyboard.type("Track 000")
+    await expect(cards).to_have_count(10)
+    await press("ArrowDown")
+    await press("ArrowRight")
+    await press("ArrowRight")
+    await press("ArrowDown")
+    await press("ArrowDown")
+    await expect(cards.nth(6)).to_be_focused()
+    await press("ArrowLeft")
+    await press("ArrowUp")
+    await press("ArrowUp")
+    await expect(search).to_be_focused()
+    await press("ArrowDown")
+    await press("/")
+    await page.keyboard.type("replacement")
+    await expect(search).to_have_value("replacement")
+    await press("Escape")
 
 
 async def main() -> None:
@@ -114,7 +179,7 @@ async def main() -> None:
         second = await next_request()
         await expect(page.get_by_role("status")).to_contain_text("48 of 1622")
         await page.get_by_role("button", name="Track Finished Track 0047", exact=False).click()
-        assert await page.evaluate("window.selectedTrack.id") == "47"
+        assert await page.evaluate("window.selections") == ["47"]
         assert len(artwork) < 48, len(artwork)
 
         # A live change must win over later pages, including the final snapshot.
@@ -129,6 +194,7 @@ async def main() -> None:
         await expect(page.get_by_role("status")).to_have_count(0)
         await page.get_by_role("textbox", name="Search tracks").fill("")
         await expect(page.locator('[role="button"]')).to_have_count(48)
+        await check_keyboard(page)
         await page.get_by_role("button", name="Show more tracks").click()
         await expect(page.locator('[role="button"]')).to_have_count(96)
         await expect(card_titles.first).to_have_text("Track 1621")
@@ -144,6 +210,20 @@ async def main() -> None:
         await sort.select_option("library")
         await page.locator("#statusFilter").select_option("failed")
         await expect(page.get_by_role("heading", name="Live title", exact=True)).to_be_visible()
+        await page.get_by_role("textbox", name="Search tracks").press("ArrowDown")
+        await page.keyboard.press("Enter")
+        await page.keyboard.press("Tab")
+        await expect(page.locator("summary")).to_be_focused()
+        await page.keyboard.press("Enter")
+        await expect(page.locator("details")).to_have_attribute("open", "")
+        await page.keyboard.press("Tab")
+        retry = page.get_by_role("button", name="Retry download", exact=True)
+        await expect(retry).to_be_focused()
+        await page.route("**/jobs/0/retry", lambda route: route.fulfill(status=204))
+        async with page.expect_request("**/jobs/0/retry") as request:
+            await page.keyboard.press("Enter")
+        assert (await request.value).method == "POST"
+        assert await page.evaluate("window.selections") == ["47", "1571"]
 
         # Reconnection retains cards, partial failures remain actionable, retry recovers.
         await page.locator("#statusFilter").select_option("finished")
@@ -194,7 +274,8 @@ async def main() -> None:
         assert not errors, errors
         await page.screenshot(path="dist/library-progressive-preview.png")
         await browser.close()
-        print("Passed: 1622 tracks, progressive rendering, lazy artwork, search, sorting, live updates, show more, reconnect and retry")
+        print("Passed: 1622 tracks, progressive rendering, lazy artwork, keyboard navigation, "
+              "search, sorting, live updates, show more, reconnect and retry")
 
 
 if __name__ == "__main__":
