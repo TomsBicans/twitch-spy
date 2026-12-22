@@ -11,8 +11,8 @@ def test_existing_instance_is_checked_before_explicit_port(monkeypatch, tmp_path
     existing = desktop.InstanceInfo(pid=1234, url="http://127.0.0.1:5000")
 
     class Lock:
-        def __init__(self, _path):
-            pass
+        def __init__(self, path):
+            assert path == tmp_path / "instance.json"
 
         def running_instance(self):
             return existing
@@ -30,7 +30,7 @@ def test_existing_instance_is_checked_before_explicit_port(monkeypatch, tmp_path
     opened = []
     monkeypatch.setattr(cli, "parse_args", lambda: args)
     monkeypatch.setattr(desktop, "InstanceLock", Lock)
-    monkeypatch.setattr(desktop, "user_data_dir", lambda: tmp_path)
+    monkeypatch.setattr(desktop, "user_data_dir", lambda: tmp_path / "default")
     monkeypatch.setattr(desktop, "select_port", lambda _port: pytest.fail("port must not be bound"))
     monkeypatch.setattr(main_module.webbrowser, "open", opened.append)
 

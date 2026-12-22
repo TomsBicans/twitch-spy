@@ -6,12 +6,19 @@ import twitch_spy.media_downloader.youtube as youtube
 from twitch_spy import config
 from twitch_spy.media_downloader.atomizer import Atom
 from twitch_spy.media_downloader.constants import CONTENT_MODE
+from twitch_spy.media_downloader.platform_handlers import YouTubeHandler
+from twitch_spy.media_downloader.storage_manager import StorageManager
 
 
 PLAYLIST_URL = "https://www.youtube.com/playlist?list=playlist-id"
 
 
-def test_download_audio_uses_configured_ffmpeg(monkeypatch, tmp_path):
+@pytest.mark.parametrize(("artist", "expected"), [
+    ("Night Ensemble", "Night Ensemble"),
+    (["Māra", "李"], "Māra, 李"),
+    (None, None),
+])
+def test_download_audio_uses_configured_ffmpeg(monkeypatch, tmp_path, artist, expected):
     calls = {}
     audio_path = tmp_path / "Audio.mp3"
 
@@ -26,13 +33,13 @@ def test_download_audio_uses_configured_ffmpeg(monkeypatch, tmp_path):
             return False
 
         def extract_info(self, url, download):
-            return {"title": "Audio", "artist": "Night Ensemble"}
+            return {"title": "Audio", "artist": artist}
 
         def prepare_filename(self, info):
             return str(tmp_path / "Audio.webm")
 
         def download(self, urls):
-            audio_path.write_bytes(b"audio")
+            audio_path.write_bytes((bytes.fromhex("fffb9064") + bytes(413)) * 20)
             ID3().save(audio_path)
 
     monkeypatch.setattr(config, "FFMPEG_LOCATION", "/bundled/ffmpeg")
@@ -46,8 +53,19 @@ def test_download_audio_uses_configured_ffmpeg(monkeypatch, tmp_path):
         str(tmp_path),
     )
 
-    assert youtube.YoutubeDownloader.download_audio(atom) == str(audio_path)
-    assert atom.artist == "Night Ensemble"
+    storage = StorageManager(str(tmp_path))
+    storage.troublesome_download(atom.url, error_message="Retry")
+    YouTubeHandler().process(atom)
+    assert atom.media_file_os_path == str(audio_path)
+    assert atom.artist == expected
+    assert atom.duration_seconds and atom.added_at
+    assert list(ID3(audio_path).get("TPE1", [])) == (
+        artist if isinstance(artist, list) else [artist] if artist else []
+    )
+    restored, = StorageManager(str(tmp_path)).generate_atoms()
+    assert (restored.artist, restored.duration_seconds, restored.added_at) == (
+        atom.artist, atom.duration_seconds, atom.added_at,
+    )
     assert calls["options"]["ffmpeg_location"] == "/bundled/ffmpeg"
 
 

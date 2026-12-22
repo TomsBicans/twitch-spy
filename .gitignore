@@ -2,6 +2,7 @@ data/
 logs/*
 logs
 stream_downloads
+/library.sqlite3*
 __pycache__/
 downloads/*
 program.log

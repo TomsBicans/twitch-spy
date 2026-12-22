@@ -109,10 +109,16 @@ def get_library_page() -> flask.Response:
         flask.abort(400, description="offset must be a nonnegative integer")
     if offset < 0:
         flask.abort(400, description="offset must be a nonnegative integer")
+    try:
+        page_size = int(flask.request.args.get("limit", "48"))
+    except ValueError:
+        flask.abort(400, description="limit must be an integer between 1 and 512")
+    if not 1 <= page_size <= 512:
+        flask.abort(400, description="limit must be an integer between 1 and 512")
     my_app: "app.Application" = flask.current_app.config[util.MagicStrings.APP]
     scan = my_app.library_status()
     jobs = my_app.job_manager.get_all_jobs()
-    page = jobs[offset:offset + 48]
+    page = jobs[offset:offset + page_size]
     next_offset = offset + len(page)
     return jsonify(
         jobs=[

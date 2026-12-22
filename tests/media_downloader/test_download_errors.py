@@ -38,7 +38,7 @@ def test_failure_survives_reload_and_success_clears_it(
     storage = StorageManager(str(tmp_path))
     assert atom.error_message is None
     assert storage.read_download_error(atom.url) is None
-    assert storage.read_entries(storage.failed_downloads) == []
+    assert len(storage.generate_atoms()) == 1
     assert storage.generate_atoms()[0].status == PROCESS_STATUS.FINISHED
 
 
@@ -50,4 +50,4 @@ def test_legacy_failure_and_latest_error(tmp_path: Path) -> None:
     storage.troublesome_download(url, error_message="First failure")
     storage.troublesome_download(url, error_message="Second failure")
     assert storage.generate_atoms()[0].error_message == "Second failure"
-    assert len(storage.read_entries(storage.failed_downloads)) == 1
+    assert len(storage.generate_atoms()) == 1
