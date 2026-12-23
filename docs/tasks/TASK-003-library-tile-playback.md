@@ -1,6 +1,6 @@
 ---
 id: TASK-003
-status: review
+status: done
 dependencies: []
 ---
 
@@ -32,7 +32,7 @@ without looking down at the player.
   away. Both icons appear in sequence from a single click or Enter press.
 - [x] Keep the layout steady. Rapid toggles replace the previous cue.
   A failed resume never flashes the play triangle.
-- [ ] Review the motion by eye for subtlety and readability on both light and
+- [x] Review the motion by eye for subtlety and readability on both light and
   dark artwork. Keep the supplied recording, screenshot and extracts out of Git.
 
 ## Decisions
@@ -59,21 +59,21 @@ The current tile is identified by the same URL the queue uses. It calls
 the player's toggle through `App.tsx` and skips `useMusicQueue.selectTrack`,
 which would reset the position. A resume cue requires successful playback.
 
-## Checkpoint
+## Completion
 
-The authoritative copy is on `codex/task-003-library-tile-playback` in
-[draft PR #27](https://github.com/TomsBicans/twitch-spy/pull/27). The revision
-directly after `19bc265` adds the play-only cue requested during Windows
-testing. The PR records the matching Windows build and commit.
+[PR #27](https://github.com/TomsBicans/twitch-spy/pull/27) gives library tiles
+distinct cues for play, pause and resume. The user tested and accepted Windows
+x64 build `0.1.30.dev3+gdf7eca3fbc84` from implementation
+`df7eca3fbc84cfebf54cd907025f84d5ba6ea596`.
 
-- 147 pytest tests, frontend lint and the production build passed.
-- Edge library and music controls checks passed. Both click and Enter showed
-  exactly one triangle for new selections. Switching tracks mid-animation
+- All 147 pytest tests, frontend lint and the production build passed.
+  [Linux and Windows CI](https://github.com/TomsBicans/twitch-spy/actions/runs/51206506430)
+  passed on the accepted implementation.
+- The Windows smoke test passed. Edge verified all three cues in the
+  packaged app using ten temporary MP3s.
+- Edge library, music controls and playback queue checks passed. Click and
+  Enter each showed one triangle for new selections. Switching tracks mid-animation
   cleared the old icon. The checks also covered focus, held Enter, reduced
   motion, pause and resume in a shuffled queue, and failed playback resumption.
 - Inspected all three cues on light and dark sample artwork. Tile bounds
   stayed fixed. No reference media or extracted frames are tracked.
-
-For hands-on acceptance, start a different song with each input and confirm
-the triangle appears alone. Pause and resume on the same tile to check that
-the existing timing still feels right.
