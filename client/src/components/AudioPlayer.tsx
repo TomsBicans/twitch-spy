@@ -1,4 +1,4 @@
-import React, {useCallback, useEffect, useLayoutEffect, useRef, useState} from "react";
+import React, {useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState} from "react";
 import AudioPlayer, {RHAP_UI} from "react-h5-audio-player";
 import "react-h5-audio-player/lib/styles.css";
 import {BACKEND_URL} from "../backend/backend.ts";
@@ -26,7 +26,12 @@ const PauseIcon = () => (
     </svg>
 );
 
+export interface MusicPlayerHandle {
+    togglePlay: () => Promise<"pause" | "play" | undefined>;
+}
+
 interface AudioPlayerProps {
+    ref?: React.Ref<MusicPlayerHandle>;
     entry: Atom | undefined;
     onPlaybackReady: (playback: VisualizerPlayback) => void;
     onTrackColorChange?: (color: string) => void;
@@ -94,7 +99,7 @@ const getAverageColor = (imageUrl: string): Promise<string> => {
     });
 };
 
-const MusicPlayer: React.FC<AudioPlayerProps> = ({entry, onPlaybackReady, onTrackColorChange, autoplay,
+const MusicPlayer: React.FC<AudioPlayerProps> = ({ref, entry, onPlaybackReady, onTrackColorChange, autoplay,
     onAutoplayChange, repeatMode, onRepeatModeChange, loopCurrentTrack, onTrackEnded,
     shuffle, onShuffleChange, onNext, onPrevious, canNext, canPrevious, poolSize,
     artworkExpanded = false, onArtworkToggle, queueOpen, onQueueToggle}) => {
@@ -185,21 +190,33 @@ const MusicPlayer: React.FC<AudioPlayerProps> = ({entry, onPlaybackReady, onTrac
         return () => { cancelled = true; };
     }, [artwork, onTrackColorChange]);
 
-    const togglePlay = useCallback(async () => {
-        const audio = playerRef.current?.audio?.current;
+    const toggleRequest = useRef(0);
+    const togglePlay = useCallback<MusicPlayerHandle["togglePlay"]>(async () => {
+        const audio = playerRef.current?.audio.current;
         if (!audio || !currentTrack) return;
+        const request = ++toggleRequest.current;
         if (!audio.paused) {
             audio.pause();
-        } else {
-            try {
-                await analysisRef.current?.context.resume();
-                await audio.play();
-                setPlayerError('');
-            } catch (error) {
-                setPlayerError(`Playback failed: ${String(error)}`);
-            }
+            return "pause";
+        }
+
+        // A later toggle or track change can interrupt a pending play().
+        const source = audio.src;
+        const isCurrent = () => request === toggleRequest.current && audio.src === source;
+        try {
+            const context = analysisRef.current?.context;
+            if (context?.state === "suspended") await context.resume();
+            if (!isCurrent()) return;
+            await audio.play();
+            if (!isCurrent() || audio.paused) return;
+            setPlayerError('');
+            return "play";
+        } catch (error) {
+            if (isCurrent()) setPlayerError(`Playback failed: ${String(error)}`);
         }
     }, [currentTrack]);
+
+    useImperativeHandle(ref, () => ({togglePlay}), [togglePlay]);
 
     useEffect(() => {
         const onKeyDown = (event: KeyboardEvent) => {

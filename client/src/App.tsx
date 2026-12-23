@@ -3,7 +3,7 @@ import type {VisualizerPlayback} from './visualizer/audio';
 import "./App.css";
 import styles from "./App.module.css";
 import URLInput from "./components/URLInput.tsx";
-import MusicPlayer from "./components/AudioPlayer.tsx";
+import MusicPlayer, {type MusicPlayerHandle} from "./components/AudioPlayer.tsx";
 import ArtworkView from "./components/ArtworkView.tsx";
 import PlaybackQueue from "./components/PlaybackQueue";
 import {displayArtist, displayArtwork, displayTitle, ScreenshotModeContext, useScreenshotController} from "./screenshotMode";
@@ -26,6 +26,7 @@ function App() {
     const screenshotMode = screenshot.enabled;
     const appShellRef = useRef<HTMLDivElement>(null);
     const dockRef = useRef<HTMLDivElement>(null);
+    const playerRef = useRef<MusicPlayerHandle>(null);
     const [artworkExpanded, setArtworkExpanded] = useState(false);
     const closeArtwork = useCallback(() => setArtworkExpanded(false), []);
     const [trackColor, setTrackColor] = useState("#4a4a4a");
@@ -203,10 +204,11 @@ function App() {
                     <JobList
                         socket={socket}
                         onMusicSelected={queue.selectTrack}
+                        onTogglePlayback={async () => playerRef.current?.togglePlay()}
                         onPoolChanged={setPool}
                         onLibraryChanged={onLibraryChanged}
                         filter={queue.filter} onFilterChanged={queue.setFilter}
-                        currentTrack={currentTrack?.content_name}
+                        currentTrackUrl={currentTrack?.url}
                     />
                 </div>
                 {artworkExpanded && <ArtworkView artwork={displayArtwork(currentTrack, screenshotMode)}
@@ -219,7 +221,7 @@ function App() {
                 loading={!libraryReady} onJump={queue.jumpTo} onClose={() => setQueueOpen(false)}/>}
 
             <div ref={dockRef} className={styles.nowPlayingDock}>
-                <MusicPlayer onTrackColorChange={setTrackColor} entry={currentTrack} onPlaybackReady={setPlayback}
+                <MusicPlayer ref={playerRef} onTrackColorChange={setTrackColor} entry={currentTrack} onPlaybackReady={setPlayback}
                     artworkExpanded={artworkExpanded} onArtworkToggle={() => setArtworkExpanded(value => !value)}
                     autoplay={queue.autoplay} onAutoplayChange={queue.toggleAutoplay}
                     repeatMode={queue.repeatMode} onRepeatModeChange={queue.cycleRepeatMode}
