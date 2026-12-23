@@ -31,9 +31,10 @@ matches beyond the visible cards as the library loads. Only finished audio track
 are playable. Changing filters keeps the current song playing and updates the pool
 for subsequent navigation.
 
-Click the current library tile to pause or resume from the same point. The
-queue and shuffle order stay intact. Pause bars briefly appear on the tile.
-When playback resumes, the bars change to a play triangle.
+Click a library tile or press Enter on it to start a song. A play triangle
+briefly appears on the tile. Activate the same tile to pause (bars only) or
+resume (bars followed by the triangle). Playback continues from the same
+point with the queue and shuffle order intact.
 
 The library shows **Newest added** first by default. Use **Sort** beside **Status**
 to change the order. The sort applies to search results and to playback

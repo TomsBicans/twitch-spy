@@ -303,8 +303,16 @@ async def main() -> None:
         await expect(page.get_by_role("heading", name="Track 0001", exact=True)).to_be_visible()
         await expect(page.get_by_role("status")).to_have_count(0)
         await expect(page.locator('[role="button"]')).to_have_count(2)
-        assert not errors, errors
         await page.screenshot(path="dist/library-progressive-preview.png")
+        # Switch tracks before the first triangle can finish fading.
+        await page.add_style_tag(content="[data-playback-cue] { animation-play-state: paused; }")
+        cards = page.locator("[data-library-card]")
+        await cards.first.click()
+        await expect(cards.first.locator('[data-playback-cue="play"]')).to_be_visible()
+        await cards.last.press("Enter")
+        await expect(cards.last.locator('[data-playback-cue="play"]')).to_be_visible()
+        await expect(page.locator("[data-playback-cue]")).to_have_count(1)
+        assert not errors, errors
         await browser.close()
         print("Passed: 1622 tracks, progressive rendering, lazy artwork, keyboard navigation, "
               "search, sorting, live updates, show more, reconnect and retry")

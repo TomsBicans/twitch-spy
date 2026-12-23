@@ -7,9 +7,40 @@ import wave
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
-from playwright.async_api import Page, Route, async_playwright, expect
+from playwright.async_api import Locator, Page, Route, async_playwright, expect
 
 from check_library_browser import track
+
+
+async def watch_cues(card: Locator) -> None:
+    await card.evaluate("""card => {
+        card.scrollIntoView({block: "center"});
+        window.cueObserver?.disconnect();
+        window.cues = [];
+        window.cueObserver = new MutationObserver(records => {
+            for (const record of records) {
+                for (const node of record.addedNodes) {
+                    if (node.dataset?.playbackCue) window.cues.push(node.dataset.playbackCue);
+                }
+            }
+        });
+        window.cueObserver.observe(card, {childList: true});
+    }""")
+
+
+async def check_track_selection(page: Page) -> None:
+    cards = page.locator("[data-library-card]")
+    for card, click in ((cards.nth(1), True), (cards.first, False)):
+        await watch_cues(card)
+        if click:
+            await card.click()
+        else:
+            await card.press("Enter")
+        await expect(card).to_be_focused()
+        await expect(page).to_have_title(await card.get_by_role("heading").inner_text())
+        await page.wait_for_function("window.cues.length > 0", timeout=3000)
+        await expect(card.locator("[data-playback-cue]")).to_have_count(0)
+        assert await page.evaluate("window.cues") == ["play"]
 
 
 async def check_tile_playback(page: Page) -> None:
@@ -24,17 +55,7 @@ async def check_tile_playback(page: Page) -> None:
     card = page.locator("[data-library-card]").filter(
         has=page.get_by_role("heading", name=await page.title(), exact=True),
     )
-    await card.evaluate("""card => {
-        card.scrollIntoView({block: "center"});
-        window.cues = [];
-        new MutationObserver(records => {
-            for (const record of records) {
-                for (const node of record.addedNodes) {
-                    if (node.dataset?.playbackCue) window.cues.push(node.dataset.playbackCue);
-                }
-            }
-        }).observe(card, {childList: true});
-    }""")
+    await watch_cues(card)
     await page.wait_for_function("document.querySelector('audio').currentTime >= 3")
     cue = card.locator("[data-playback-cue]")
     pause = page.get_by_role("button", name="Pause", exact=True)
@@ -157,7 +178,7 @@ async def main() -> None:
         search = page.get_by_role("textbox", name="Search tracks")
         await search.fill("Pool")
         await expect(page.get_by_text("51 matching songs", exact=True)).to_be_visible()
-        await page.get_by_role("heading", name="Pool 0000", exact=True).click()
+        await check_track_selection(page)
         player = page.locator("audio")
 
         async def source(name: str) -> None:
@@ -383,7 +404,7 @@ async def main() -> None:
         assert not errors, errors
         await browser.close()
         print(
-            "Passed: library pause/resume cues, Space playback shortcut and focus guards, sequence, full "
+            "Passed: library play/pause/resume cues, Space playback shortcut and focus guards, sequence, full "
             "search pool, autoplay, shuffle cycle/history, query changes, "
             "filtered-out anchor navigation and bookmark restore, empty/single "
             "pools, failed tracks, three repeat modes and mobile layout"

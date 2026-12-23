@@ -79,6 +79,9 @@ const SongCard = React.memo(({job, onSelect, onTogglePlayback, onRetry, active, 
     const [thumbnailVisible, setThumbnailVisible] = useState(false);
     const [cue, setCue] = useState<"pause" | "intro" | "play">();
 
+    // Drop an unfinished animation when playback moves to another tile.
+    if (cue && !onTogglePlayback) setCue(undefined);
+
     useEffect(() => {
         const el = cardRef.current;
         if (!el) return;
@@ -105,6 +108,7 @@ const SongCard = React.memo(({job, onSelect, onTogglePlayback, onRetry, active, 
         if (job.status !== ProcessingStates.FINISHED || job.content_type !== CONTENT_MODE.AUDIO) return;
         if (!onTogglePlayback) {
             onSelect(job);
+            setCue("play");
             return;
         }
         setCue(undefined);
@@ -137,7 +141,7 @@ const SongCard = React.memo(({job, onSelect, onTogglePlayback, onRetry, active, 
             {cue && <span key={cue} aria-hidden="true"
                 data-playback-cue={cue === "play" ? "play" : "pause"}
                 className={`${styles.playbackCue} ${cue === "intro" ? styles.cueIntro : ""}`}
-                onAnimationEnd={() => setCue(cue === "intro" && onTogglePlayback ? "play" : undefined)}>
+                onAnimationEnd={() => setCue(cue === "intro" ? "play" : undefined)}>
                 {cue === "play" ? <Play fill="currentColor"/> : <Pause fill="currentColor"/>}
             </span>}
             <div className={styles.cardContent}>

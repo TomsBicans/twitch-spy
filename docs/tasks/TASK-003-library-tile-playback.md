@@ -4,20 +4,22 @@ status: review
 dependencies: []
 ---
 
-# Pause and resume from the current library tile
+# Play, pause and resume from library tiles
 
 ## Outcome
 
 Follow up on [TASK-001](TASK-001-library-keyboard-navigation.md). Listeners can
-control the current song directly from its library tile and see the result
+start a song or control the current one from its library tile and see the result
 without looking down at the player.
 
 ## Acceptance
 
+- [x] Starting the first song or selecting a different playable song by click
+  or Enter shows just the play triangle on the selected tile, with no pause bars.
 - [x] Clicking the playing song's tile pauses it. Clicking again resumes from
   the same point. Enter on the focused tile does the same, including when
   alternating between mouse and keyboard or after pausing in the player.
-- [x] Each activation toggles once. Holding Enter does not repeatedly toggle.
+- [x] Each click or keypress triggers one action. Holding Enter does not repeatedly toggle.
   Keyboard focus stays on the tile and the player controls reflect playback.
 - [x] Toggling leaves the audio source, queue position, history and upcoming
   order intact, including in shuffle mode. Selecting another playable track
@@ -35,19 +37,21 @@ without looking down at the player.
 
 ## Decisions
 
-Only tile activation shows a cue. Resume holds the bars for 180 ms before
-switching to the triangle. The final icon grows by 14% and fades over 520 ms.
+Only tile activation shows a cue. New selections go straight to the triangle.
+Resume holds the bars for 180 ms before switching to the triangle. The
+final icon grows by 14% and fades over 520 ms.
 Reduced motion preserves the timing and order with static icons. The Enter
-hint and README describe both actions.
+hint and README describe the controls.
 
 ## Verification
 
 With Vite on port 5173, run `uv run --with playwright python tests/check_library_browser.py`
 and `uv run --with playwright python tests/check_music_controls_browser.py`.
-Start midway through a shuffled queue,
-let the track advance several seconds, click to pause, then press Enter to
-resume. Repeat in reverse. Check elapsed time, queue entries, focus and icon
-cleanup. For both inputs, verify that pause shows only bars and resume shows
+Click a track and use Enter to start a different one. Each should show only
+the triangle. Midway through a shuffled queue, let the track advance several
+seconds, click to pause, then press Enter to resume. Repeat in reverse.
+Check elapsed time, queue entries, focus and icon cleanup.
+For both inputs, verify that pause shows only bars and resume shows
 bars followed by the triangle, even after a long pause when the original cue
 has disappeared. Try rapid toggles and reduced motion during visual review.
 
@@ -57,21 +61,19 @@ which would reset the position. A resume cue requires successful playback.
 
 ## Checkpoint
 
-The authoritative record is on `codex/task-003-library-tile-playback`.
-Tested local implementation `b52f4731464a33b728989cb2333728c6592d9385`.
-Only this review record changed after testing.
+The authoritative copy is on `codex/task-003-library-tile-playback` in
+[draft PR #27](https://github.com/TomsBicans/twitch-spy/pull/27). The revision
+directly after `19bc265` adds the play-only cue requested during Windows
+testing. The PR records the matching Windows build and commit.
 
-- `uv run --locked python scripts/build.py verify` passed the production
-  build, 147 pytest tests and frontend lint. npm reported 13 audit findings
-  on the existing lockfile. No dependencies changed.
-- Edge passed the library, music controls, playback queue and screenshot mode
-  checks. The fifth of ten shuffled tracks kept its audio source, bookmark
-  and queue order across both input sequences. The checks also covered
-  focus, held Enter, reduced motion, interrupted cues and a rejected resume.
-- Inspected paused, introductory, play and fading frames in Edge on synthetic
-  light and dark artwork. The tile bounds stayed fixed. Frames are in ignored
-  `dist/task003-*.png`. No reference media or extracts are tracked.
+- 147 pytest tests, frontend lint and the production build passed.
+- Edge library and music controls checks passed. Both click and Enter showed
+  exactly one triangle for new selections. Switching tracks mid-animation
+  cleared the old icon. The checks also covered focus, held Enter, reduced
+  motion, pause and resume in a shuffled queue, and failed playback resumption.
+- Inspected all three cues on light and dark sample artwork. Tile bounds
+  stayed fixed. No reference media or extracted frames are tracked.
 
-For hands-on acceptance, click a playing tile, wait for the bars to disappear
-and press Enter. Confirm that the bars and triangle are easy to distinguish
-at normal speed on both light and dark covers. Repeat with the inputs reversed.
+For hands-on acceptance, start a different song with each input and confirm
+the triangle appears alone. Pause and resume on the same tile to check that
+the existing timing still feels right.
