@@ -7,9 +7,91 @@ import wave
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
-from playwright.async_api import Route, async_playwright, expect
+from playwright.async_api import Page, Route, async_playwright, expect
 
 from check_library_browser import track
+
+
+async def check_tile_playback(page: Page) -> None:
+    await page.get_by_role("button", name="Show playback queue").click()
+    rows = page.locator("#queue-tracks li")
+    await expect(rows).to_have_count(10)
+    await expect(rows.nth(4)).to_have_attribute("aria-current", "true")
+    order = await rows.all_text_contents()
+    bookmark = page.url
+    player = page.locator("audio")
+    source = await player.get_attribute("src")
+    card = page.locator("[data-library-card]").filter(
+        has=page.get_by_role("heading", name=await page.title(), exact=True),
+    )
+    await card.evaluate("""card => {
+        card.scrollIntoView({block: "center"});
+        window.cues = [];
+        new MutationObserver(records => {
+            for (const record of records) {
+                for (const node of record.addedNodes) {
+                    if (node.dataset?.playbackCue) window.cues.push(node.dataset.playbackCue);
+                }
+            }
+        }).observe(card, {childList: true});
+    }""")
+    await page.wait_for_function("document.querySelector('audio').currentTime >= 3")
+    cue = card.locator("[data-playback-cue]")
+    pause = page.get_by_role("button", name="Pause", exact=True)
+    play = page.get_by_role("button", name="Play", exact=True)
+
+    async def check_toggle(*, click: bool, resume: bool) -> None:
+        before = await player.evaluate("audio => audio.currentTime")
+        if click:
+            await card.click()
+        else:
+            await page.keyboard.press("Enter")
+        await expect(card).to_be_focused()
+        await expect(pause if resume else play).to_be_enabled()
+        await expect(player).to_have_js_property("paused", not resume)
+        toggled = await player.evaluate("audio => audio.currentTime")
+        await page.wait_for_function("window.cues.length > 0")
+        await expect(cue).to_have_count(0)
+        expected = ["pause", "play"] if resume else ["pause"]
+        assert await page.evaluate("window.cues.splice(0)") == expected
+        after = await player.evaluate("audio => audio.currentTime")
+        assert before <= toggled
+        assert after > toggled if resume else after == toggled
+        assert await player.get_attribute("src") == source
+        assert page.url == bookmark
+        assert await rows.all_text_contents() == order
+        await expect(rows.nth(4)).to_have_attribute("aria-current", "true")
+
+    await check_toggle(click=True, resume=False)
+    await check_toggle(click=False, resume=True)
+    await check_toggle(click=False, resume=False)
+    await check_toggle(click=True, resume=True)
+    await pause.click()
+    await expect(play).to_be_enabled()
+    assert await page.evaluate("window.cues") == []
+
+    # Interrupt the resume while the introductory bars are still visible.
+    await card.evaluate("""card => {
+        card.addEventListener("animationstart", () => card.click(), {once: true});
+        card.click();
+    }""")
+    await page.wait_for_function("window.cues.length >= 2")
+    await expect(cue).to_have_count(0)
+    await expect(play).to_be_enabled()
+    assert await page.evaluate("window.cues.splice(0)") == ["pause", "pause"]
+
+    await player.evaluate("""audio => {
+        audio.play = () => Promise.reject(new Error("test resume failure"));
+    }""")
+    await card.click()
+    await expect(page.get_by_role("alert")).to_contain_text("test resume failure")
+    await expect(player).to_have_js_property("paused", True)
+    await expect(cue).to_have_count(0)
+    assert await page.evaluate("window.cues") == []
+    await player.evaluate("audio => delete audio.play")
+    await check_toggle(click=False, resume=True)
+    await expect(page.get_by_role("alert")).to_have_count(0)
+    await page.get_by_role("button", name="Close playback queue").click()
 
 
 async def main() -> None:
@@ -161,12 +243,14 @@ async def main() -> None:
         await expect(page.get_by_role("button", name="Previous song")).to_be_disabled()
         assert await page.evaluate("window.mediaHandlers.previoustrack === null")
         seen = {await player.get_attribute("src")}
-        for _ in range(9):
+        for position in range(1, 10):
             await page.get_by_role("button", name="Next song", exact=True).click()
             current = await player.get_attribute("src")
             await expect(page).to_have_title(unquote(urlparse(current or "").path.removeprefix("/audio/")))
             assert current not in seen, current
             seen.add(current)
+            if position == 4:
+                await check_tile_playback(page)
         last = await player.get_attribute("src")
         await finish_song()
         await expect(player).to_have_js_property("ended", True)
@@ -299,7 +383,7 @@ async def main() -> None:
         assert not errors, errors
         await browser.close()
         print(
-            "Passed: Space playback shortcut and focus guards, sequence, full "
+            "Passed: library pause/resume cues, Space playback shortcut and focus guards, sequence, full "
             "search pool, autoplay, shuffle cycle/history, query changes, "
             "filtered-out anchor navigation and bookmark restore, empty/single "
             "pools, failed tracks, three repeat modes and mobile layout"

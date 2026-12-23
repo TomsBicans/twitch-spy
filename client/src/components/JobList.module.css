@@ -191,6 +191,36 @@ select.filterSelect {
   opacity: 0.6;
 }
 
+.playbackCue {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  z-index: 2;
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  color: white;
+  background: rgba(8, 11, 17, 0.8);
+  backdrop-filter: blur(5px);
+  animation: fadeCue 520ms ease-out forwards;
+}
+
+.cueIntro {
+  animation: holdCue 180ms;
+}
+
+@keyframes fadeCue {
+  25% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.14); }
+}
+
+@keyframes holdCue {
+  from, to { opacity: 1; }
+}
+
 .cardContent {
   position: relative;
   z-index: 1;
@@ -403,6 +433,10 @@ select.filterSelect {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .playbackCue {
+    animation-name: holdCue;
+  }
+
   .skeletonCard {
     animation: none;
   }

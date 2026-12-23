@@ -31,6 +31,10 @@ matches beyond the visible cards as the library loads. Only finished audio track
 are playable. Changing filters keeps the current song playing and updates the pool
 for subsequent navigation.
 
+Click the current library tile to pause or resume from the same point. The
+queue and shuffle order stay intact. Pause bars briefly appear on the tile.
+When playback resumes, the bars change to a play triangle.
+
 The library shows **Newest added** first by default. Use **Sort** beside **Status**
 to change the order. The sort applies to search results and to playback
 when Shuffle is off. Tracks with missing sort information appear at the end.
@@ -73,7 +77,7 @@ the current song playing until you choose another one.
 | Arrow keys | Move between tiles. Press Up from the first row to return to search. |
 | `Q` | Open or close the queue when you're not typing. |
 | `→` at the end of a row | Enter the open queue. Use Up and Down to browse, then Left to return to the library. |
-| `Enter` | Play the focused audio track or jump to a previous or upcoming queue entry. |
+| `Enter` | Play the focused library track, pause or resume the current one, or jump to a previous or upcoming queue entry. |
 
 Use **Expand artwork** beside the thumbnail in the bottom player to fill the main
 area with the current track's artwork and a blurred ambient backdrop. The bottom

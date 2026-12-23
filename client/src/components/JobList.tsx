@@ -2,7 +2,8 @@ import React, {useEffect, useMemo, useRef, useState} from "react";
 import {flushSync} from "react-dom";
 import {focusInView, isNavigationKey} from "../keyboard";
 import {Socket} from "socket.io-client";
-import {X} from "lucide-react";
+import {Pause, Play, X} from "lucide-react";
+import type {MusicPlayerHandle} from "./AudioPlayer";
 import {type Atom, CONTENT_MODE, ProcessingStates} from "../backend/models.ts";
 import styles from "./JobList.module.css";
 import {BACKEND_URL} from "../backend/backend.ts";
@@ -14,7 +15,8 @@ import {displayArtwork, displaySource, displayTitle, useScreenshotMode} from "..
 interface JobStatusesProps {
     socket: Socket;
     onMusicSelected: (selection: Atom) => void;
-    currentTrack: string | undefined;
+    currentTrackUrl: string | undefined;
+    onTogglePlayback: MusicPlayerHandle["togglePlay"];
     onPoolChanged?: (tracks: Atom[]) => void;
     onLibraryChanged?: (tracks: Atom[], ready: boolean) => void;
     filter?: LibraryFilter;
@@ -63,10 +65,10 @@ function adjacentIndex(key: string, index: number, columns: number): number | un
     }
 }
 
-const SongCard = React.memo(({job, onClick, isPlaying, onRetry, active, onFocus, onNavigate}: {
+const SongCard = React.memo(({job, onSelect, onTogglePlayback, onRetry, active, onFocus, onNavigate}: {
     job: Atom;
-    onClick: () => void;
-    isPlaying: boolean;
+    onSelect: (job: Atom) => void;
+    onTogglePlayback?: MusicPlayerHandle["togglePlay"];
     onRetry: () => void;
     active: boolean;
     onFocus: () => void;
@@ -75,6 +77,7 @@ const SongCard = React.memo(({job, onClick, isPlaying, onRetry, active, onFocus,
     const screenshotMode = useScreenshotMode();
     const cardRef = useRef<HTMLDivElement>(null);
     const [thumbnailVisible, setThumbnailVisible] = useState(false);
+    const [cue, setCue] = useState<"pause" | "intro" | "play">();
 
     useEffect(() => {
         const el = cardRef.current;
@@ -98,11 +101,22 @@ const SongCard = React.memo(({job, onClick, isPlaying, onRetry, active, onFocus,
     const statusLabel = status.charAt(0).toUpperCase() + status.slice(1);
     const statusClass = styles[status] ?? "";
 
+    const activate = async () => {
+        if (job.status !== ProcessingStates.FINISHED || job.content_type !== CONTENT_MODE.AUDIO) return;
+        if (!onTogglePlayback) {
+            onSelect(job);
+            return;
+        }
+        setCue(undefined);
+        const action = await onTogglePlayback();
+        if (action) setCue(action === "play" ? "intro" : "pause");
+    };
+
     const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
         if (event.target !== event.currentTarget || !isNavigationKey(event.nativeEvent)) return;
         if (event.key === "Enter" || event.key === " ") {
             event.preventDefault();
-            if (!event.repeat || event.key === " ") onClick();
+            if (!event.repeat) void activate();
             return;
         }
         onNavigate(event);
@@ -115,13 +129,17 @@ const SongCard = React.memo(({job, onClick, isPlaying, onRetry, active, onFocus,
             data-library-card=""
             tabIndex={active ? 0 : -1}
             onFocus={onFocus}
-            className={`${styles.card} ${statusClass} ${
-                isPlaying ? styles.playing : ""
-            }`}
-            onClick={onClick}
+            className={`${styles.card} ${statusClass} ${onTogglePlayback ? styles.playing : ""}`}
+            onClick={activate}
             onKeyDown={handleKeyDown}
         >
             <div className={styles.thumbnail} style={{backgroundImage: thumbnail ? `url("${thumbnail}")` : undefined}} />
+            {cue && <span key={cue} aria-hidden="true"
+                data-playback-cue={cue === "play" ? "play" : "pause"}
+                className={`${styles.playbackCue} ${cue === "intro" ? styles.cueIntro : ""}`}
+                onAnimationEnd={() => setCue(cue === "intro" && onTogglePlayback ? "play" : undefined)}>
+                {cue === "play" ? <Play fill="currentColor"/> : <Pause fill="currentColor"/>}
+            </span>}
             <div className={styles.cardContent}>
                 <div className={styles.cardHeader}>
                     <span className={styles.contentType}>
@@ -161,7 +179,8 @@ const SongCard = React.memo(({job, onClick, isPlaying, onRetry, active, onFocus,
 export const JobList = ({
                             socket,
                             onMusicSelected,
-                            currentTrack,
+                            currentTrackUrl,
+                            onTogglePlayback,
                             onPoolChanged,
                             onLibraryChanged,
                             filter,
@@ -318,12 +337,6 @@ export const JobList = ({
         onFilterChanged?.({search: searchQuery, status: selectedJobProcessingState, sort});
     };
 
-    const handleCardClick = (job: Atom) => {
-        if (job.status === ProcessingStates.FINISHED && job.content_type === CONTENT_MODE.AUDIO) {
-            onMusicSelected(job);
-        }
-    };
-
     const handleRetry = async (job: Atom) => {
         if (screenshotMode) return;
         try {
@@ -403,7 +416,7 @@ export const JobList = ({
                 <div>
                     <h2 className={styles.title}>Library</h2>
                     <p className={styles.caption}>
-                        Your downloaded tracks — click any to play.
+                        Click a track to play. Click it again to pause or resume.
                     </p>
                 </div>
                 <div className={styles.filterControls}>
@@ -455,7 +468,7 @@ export const JobList = ({
                     <span><kbd>Esc</kbd> Clear</span>
                     <span><kbd>↓</kbd> Browse</span>
                     <span><kbd>← ↑ ↓ →</kbd> Move</span>
-                    <span><kbd>Enter</kbd> Play</span>
+                    <span><kbd>Enter</kbd> Play / pause</span>
                     <span><kbd>Q</kbd> Queue</span>
                 </div>}
             </div>
@@ -493,8 +506,8 @@ export const JobList = ({
                             active={job.id === activeId}
                             onFocus={() => setFocusedId(job.id)}
                             onNavigate={event => navigate(event, index)}
-                            onClick={() => handleCardClick(job)}
-                            isPlaying={currentTrack === job.content_name}
+                            onSelect={onMusicSelected}
+                            onTogglePlayback={currentTrackUrl === job.url ? onTogglePlayback : undefined}
                             onRetry={() => handleRetry(job)}
                         />
                     ))
