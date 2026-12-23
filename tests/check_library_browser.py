@@ -13,6 +13,7 @@ import JobList from '/src/components/JobList.tsx';
 import JobOverview from '/src/components/JobOverview.tsx';
 const handlers = new Map();
 window.selections = [];
+window.toggles = 0;
 window.testSocket = {
     connected: true,
     sent: [],
@@ -25,11 +26,17 @@ window.testSocket = {
     receive(name, data) { handlers.get(name)?.forEach(fn => fn(data)); },
 };
 export default function App() {
+    const [currentTrackUrl, setCurrentTrackUrl] = React.useState();
     return React.createElement(React.Fragment, null,
         React.createElement(JobOverview, {socket: window.testSocket}),
         React.createElement(JobList, {
             socket: window.testSocket,
-            onMusicSelected: job => window.selections.push(job.id),
+            currentTrackUrl,
+            onMusicSelected: job => {
+                window.selections.push(job.id);
+                setCurrentTrackUrl(job.url);
+            },
+            onTogglePlayback: async () => ++window.toggles % 2 ? "pause" : "play",
         })
     );
 }
@@ -97,6 +104,30 @@ async def check_keyboard(page: Page) -> None:
     await cards.nth(50).dispatch_event("keydown", {"key": "Enter", "repeat": True})
     await press("Control+Enter")
     assert await page.evaluate("window.selections") == ["47", "1571"]
+    card = cards.nth(50)
+    await page.keyboard.down("Enter")
+    await page.keyboard.down("Enter")
+    await page.keyboard.up("Enter")
+    await expect(card).to_be_focused()
+    assert await page.evaluate("window.toggles") == 1
+    await expect(card.locator("[data-playback-cue]")).to_have_count(0)
+    await page.emulate_media(reduced_motion="reduce")
+    await card.evaluate("""card => {
+        window.icons = [];
+        card.addEventListener("animationstart", event => {
+            const cue = event.target;
+            if (!cue.dataset.playbackCue) return;
+            const frames = cue.getAnimations()[0].effect.getKeyframes();
+            window.icons.push([cue.dataset.playbackCue, frames.every(frame =>
+                !frame.transform && frame.opacity === "1")]);
+        });
+    }""")
+    await press("Enter")
+    await page.wait_for_function("window.icons.length === 2")
+    await expect(card.locator("[data-playback-cue]")).to_have_count(0)
+    assert await page.evaluate("window.icons") == [["pause", True], ["play", True]]
+    await page.emulate_media(reduced_motion="no-preference")
+    await expect(card).to_be_focused()
     await page.set_viewport_size({"width": 1366, "height": 768})
     await press("/")
     await page.keyboard.type("Track 000")
@@ -224,6 +255,7 @@ async def main() -> None:
             await page.keyboard.press("Enter")
         assert (await request.value).method == "POST"
         assert await page.evaluate("window.selections") == ["47", "1571"]
+        assert await page.evaluate("window.toggles") == 2
 
         # Reconnection retains cards, partial failures remain actionable, retry recovers.
         await page.locator("#statusFilter").select_option("finished")
@@ -271,8 +303,16 @@ async def main() -> None:
         await expect(page.get_by_role("heading", name="Track 0001", exact=True)).to_be_visible()
         await expect(page.get_by_role("status")).to_have_count(0)
         await expect(page.locator('[role="button"]')).to_have_count(2)
-        assert not errors, errors
         await page.screenshot(path="dist/library-progressive-preview.png")
+        # Switch tracks before the first triangle can finish fading.
+        await page.add_style_tag(content="[data-playback-cue] { animation-play-state: paused; }")
+        cards = page.locator("[data-library-card]")
+        await cards.first.click()
+        await expect(cards.first.locator('[data-playback-cue="play"]')).to_be_visible()
+        await cards.last.press("Enter")
+        await expect(cards.last.locator('[data-playback-cue="play"]')).to_be_visible()
+        await expect(page.locator("[data-playback-cue]")).to_have_count(1)
+        assert not errors, errors
         await browser.close()
         print("Passed: 1622 tracks, progressive rendering, lazy artwork, keyboard navigation, "
               "search, sorting, live updates, show more, reconnect and retry")
